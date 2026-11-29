@@ -1,4 +1,11 @@
+# Adds the Tailscale route on the Ubuntu VMs (netplan).
+# Not on pve (Debian, no netplan: it uses /etc/network/interfaces) and not on the LXCs
+# (Alpine, no netplan: Proxmox manages their network).
+# Run it with:
+#   ansible-playbook playbooks/netplan_routes.yaml
+---
 - name: Tailscale netplan
-  hosts: all
+  hosts: all:!proxmox:!lxc
+  become: true
   roles:
     - netplan_routes

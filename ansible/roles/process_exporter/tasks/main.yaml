@@ -87,15 +87,51 @@
     group: root
     mode: "0644"
   notify: Restart process-exporter
+  when: ansible_facts['service_mgr'] == 'systemd'
+
+# The same service for Alpine (OpenRC). supervise-daemon restarts it if it crashes.
+# Manual:
+#   vi /etc/init.d/process-exporter     # paste the content below
+#   chmod 755 /etc/init.d/process-exporter
+- name: Write the OpenRC service file (Alpine)
+  ansible.builtin.copy:
+    content: |
+      #!/sbin/openrc-run
+      # Ansible managed (infra/ansible/roles/process_exporter/tasks/main.yaml).
+      name="process-exporter"
+      description="Prometheus process exporter"
+      command="/opt/process-exporter/process-exporter"
+      command_args="--config.path=/etc/process-exporter/config.yml --web.listen-address=:9256"
+      supervisor="supervise-daemon"
+      respawn_delay=5
+      depend() {
+      	need net
+      }
+    dest: /etc/init.d/process-exporter
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart process-exporter
+  when: ansible_facts['service_mgr'] == 'openrc'
 
 # If a task above changed something, the restart in handlers/main.yaml runs at the end of the play.
-# Manual:
+# Manual (Ubuntu):
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now process-exporter
+# Manual (Alpine):
+#   rc-update add process-exporter default && rc-service process-exporter start
 #   curl -s localhost:9256/metrics | grep ^namedprocess_namegroup_memory_bytes | head -3     # check: you should see metrics
-- name: Make sure it runs now and at boot
+- name: Make sure it runs now and at boot (systemd)
   ansible.builtin.systemd_service:
     name: process-exporter
     daemon_reload: true
     enabled: true
     state: started
+  when: ansible_facts['service_mgr'] == 'systemd'
+
+- name: Make sure it runs now and at boot (OpenRC)
+  ansible.builtin.service:
+    name: process-exporter
+    enabled: true
+    state: started
+  when: ansible_facts['service_mgr'] == 'openrc'

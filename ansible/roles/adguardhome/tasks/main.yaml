@@ -1,55 +1,41 @@
-# Installs AdGuard Home from the GitHub release and runs it with systemd.
+# Installs AdGuard Home from the GitHub release and runs it as an OpenRC service.
+# For Alpine (the adguardlxc LXC). Alpine has no systemd-resolved, so port 53 is already free.
 # Above each task, "Manual:" shows the command that does the same thing by hand.
 # In the commands, V is the version from group_vars/dns/dns.yaml
 ---
-# Ubuntu's systemd-resolved listens on port 53. Turn that off so AdGuard Home can use it.
-# Manual:
-#   sudo mkdir -p /etc/systemd/resolved.conf.d
-#   printf '[Resolve]\nDNS=127.0.0.1\nDNSStubListener=no\n' | sudo tee /etc/systemd/resolved.conf.d/adguardhome.conf
-- name: Mkdir /etc/systemd/resolved.conf.d
-  ansible.builtin.file:
-    path: /etc/systemd/resolved.conf.d
-    state: directory
-    mode: "0755"
+- name: Stop if this isn't Alpine
+  ansible.builtin.assert:
+    that: ansible_facts['os_family'] == 'Alpine'
+    fail_msg: "This role is for Alpine (OpenRC). {{ inventory_hostname }} is {{ ansible_facts['distribution'] }}."
 
-- name: Stop systemd-resolved from listening on port 53
-  ansible.builtin.copy:
-    dest: /etc/systemd/resolved.conf.d/adguardhome.conf
-    content: |
-      [Resolve]
-      DNS=127.0.0.1
-      DNSStubListener=no
-    mode: "0644"
-  notify: Restart systemd-resolved
+# The "Check that DNS answers" task below uses dig.
+# Manual: apk add bind-tools
+- name: Install dig
+  community.general.apk:
+    name: bind-tools
+    update_cache: true
 
 # Manual:
-#   sudo ln -sf /run/systemd/resolve/resolv.conf /etc/resolv.conf
-- name: Point /etc/resolv.conf at the real resolver list (not the 127.0.0.53 stub)
-  ansible.builtin.file:
-    src: /run/systemd/resolve/resolv.conf
-    dest: /etc/resolv.conf
-    state: link
-    force: true
-  notify: Restart systemd-resolved
+#   addgroup -S adguardhome
+#   adduser -S -D -H -G adguardhome -s /sbin/nologin adguardhome
+- name: Create the adguardhome system group
+  ansible.builtin.group:
+    name: adguardhome
+    system: true
 
-# Port 53 has to be free before AdGuard Home starts, so restart systemd-resolved now, not at the end.
-- name: Apply the systemd-resolved change now
-  ansible.builtin.meta: flush_handlers
-
-# Manual:
-#   sudo useradd --system --shell /usr/sbin/nologin --no-create-home adguardhome
 - name: Create the adguardhome system user
   ansible.builtin.user:
     name: adguardhome
+    group: adguardhome
     system: true
-    shell: /usr/sbin/nologin
+    shell: /sbin/nologin
     create_home: false
 
 # Manual:
 #   cd /tmp
-#   curl -LO https://github.com/AdguardTeam/AdGuardHome/releases/download/v$V/AdGuardHome_linux_amd64.tar.gz
-#   curl -LO https://github.com/AdguardTeam/AdGuardHome/releases/download/v$V/checksums.txt
-#   sha256sum --check --ignore-missing checksums.txt     # check: it should say OK
+#   wget https://github.com/AdguardTeam/AdGuardHome/releases/download/v$V/AdGuardHome_linux_amd64.tar.gz
+#   wget https://github.com/AdguardTeam/AdGuardHome/releases/download/v$V/checksums.txt
+#   grep AdGuardHome_linux_amd64.tar.gz checksums.txt | sha256sum -c     # check: it should say OK
 - name: Download AdGuard Home {{ adguardhome_version }} (checksum verified)
   ansible.builtin.get_url:
     url: "{{ adguardhome_url }}/AdGuardHome_linux_amd64.tar.gz"
@@ -60,8 +46,8 @@
 # The paths in the tarball look like ./AdGuardHome/AdGuardHome.
 # --strip-components=2 drops the "./" and the "AdGuardHome/" folder, so the binary lands at /opt/adguardhome-$V/AdGuardHome.
 # Manual:
-#   sudo mkdir -p /opt/adguardhome-$V
-#   sudo tar -xzf /tmp/adguardhome-$V.tar.gz -C /opt/adguardhome-$V --strip-components=2
+#   mkdir -p /opt/adguardhome-$V
+#   tar -xzf /tmp/adguardhome-$V.tar.gz -C /opt/adguardhome-$V --strip-components=2
 - name: Create /opt/adguardhome-{{ adguardhome_version }}
   ansible.builtin.file:
     path: "/opt/adguardhome-{{ adguardhome_version }}"
@@ -77,7 +63,7 @@
     creates: "/opt/adguardhome-{{ adguardhome_version }}/AdGuardHome"
 
 # Manual:
-#   sudo ln -sfn /opt/adguardhome-$V /opt/adguardhome
+#   ln -sfn /opt/adguardhome-$V /opt/adguardhome
 - name: Point /opt/adguardhome at this version
   ansible.builtin.file:
     src: "/opt/adguardhome-{{ adguardhome_version }}"
@@ -87,7 +73,7 @@
 
 # AdGuard Home writes its own config here, so this folder must be writable by it.
 # Manual:
-#   sudo install -d -o adguardhome -g adguardhome -m 0750 /var/lib/adguardhome
+#   install -d -o adguardhome -g adguardhome -m 0750 /var/lib/adguardhome
 - name: Create the data folder
   ansible.builtin.file:
     path: /var/lib/adguardhome
@@ -97,26 +83,26 @@
     mode: "0750"
 
 # Manual:
-#   sudo vim /etc/systemd/system/adguardhome.service     # paste templates/adguardhome.service.j2
-#   sudo systemctl daemon-reload
-- name: Install the systemd unit
+#   vi /etc/init.d/adguardhome     # paste templates/adguardhome.openrc.j2
+#   chmod 755 /etc/init.d/adguardhome
+- name: Install the OpenRC service
   ansible.builtin.template:
-    src: adguardhome.service.j2
-    dest: /etc/systemd/system/adguardhome.service
-    mode: "0644"
+    src: adguardhome.openrc.j2
+    dest: /etc/init.d/adguardhome
+    mode: "0755"
   notify: Restart adguardhome
 
 # Manual:
-#   sudo systemctl enable --now adguardhome
+#   rc-update add adguardhome default
+#   rc-service adguardhome start
 - name: Start AdGuard Home now and at boot
-  ansible.builtin.systemd_service:
+  ansible.builtin.service:
     name: adguardhome
     state: started
     enabled: true
-    daemon_reload: true
 
 # First run only: there's no config yet, so AdGuard Home serves its setup wizard
-# on adguardhome_web_port (set by --web-addr in the systemd unit).
+# on adguardhome_web_port (set by --web-addr in templates/adguardhome.openrc.j2).
 # Instead of clicking through it, send the same answers to the wizard's API.
 # Manual: open http://<vm-ip>:<adguardhome_web_port> in a browser and fill in the wizard.
 - name: Check whether AdGuard Home is already set up
@@ -148,8 +134,11 @@
 
 # Manual:
 #   dig @127.0.0.1 example.com +short     # check: it should print an IP
+# It only reads, so it also runs in a dry run (check_mode: false), unless AdGuard Home isn't set up yet.
 - name: Check that DNS answers
   ansible.builtin.command: dig @127.0.0.1 example.com +short
+  check_mode: false
+  when: adguardhome_config.stat.exists or not ansible_check_mode
   register: adguardhome_dig
   changed_when: false
   failed_when: adguardhome_dig.stdout | length == 0

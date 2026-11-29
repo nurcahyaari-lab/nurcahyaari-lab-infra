@@ -58,22 +58,23 @@
     - { path: /etc/prometheus-secrets, owner: root,       mode: "0750" }
     - { path: /var/lib/prometheus,     owner: prometheus, mode: "0750" }
 
-# Manual (on the laptop, then copy the two files to the monitoring VM):
-#   kubectl --context homelab -n monitoring get secret external-prometheus-token -o jsonpath='{.data.token}'  | base64 -d > k8s-token
-#   kubectl --context homelab -n monitoring get secret external-prometheus-token -o jsonpath='{.data.ca\.crt}' | base64 -d > k8s-ca.crt
-#   scp -J pve k8s-token k8s-ca.crt ubuntu@192.168.1.23:/tmp/
+# Manual (on k8s-cp, then copy the two files to the monitoring VM):
+#   sudo kubectl --kubeconfig /etc/kubernetes/admin.conf -n monitoring get secret external-prometheus-token -o jsonpath='{.data.token}'  | base64 -d > k8s-token
+#   sudo kubectl --kubeconfig /etc/kubernetes/admin.conf -n monitoring get secret external-prometheus-token -o jsonpath='{.data.ca\.crt}' | base64 -d > k8s-ca.crt
+#   scp k8s-token k8s-ca.crt ubuntu@192.168.1.23:/tmp/ && rm k8s-token k8s-ca.crt
 # Then on the monitoring VM:
 #   sudo install -o root -g prometheus -m 0640 /tmp/k8s-token /tmp/k8s-ca.crt /etc/prometheus-secrets/
 #   rm /tmp/k8s-token /tmp/k8s-ca.crt
-# Runs on the laptop. If it fails, run the kubectl command above to see why.
+# Runs on the control plane (it has kubectl and admin.conf), so it works from CI and from the laptop
+# without a kubeconfig there. If it fails, run the kubectl command above on k8s-cp to see why.
 - name: Read the Kubernetes token secret with kubectl
   ansible.builtin.command:
-    cmd: kubectl --context {{ kubectl_context }} -n monitoring get secret external-prometheus-token -o json --request-timeout=30s
-  delegate_to: localhost
-  become: false
+    cmd: kubectl -n monitoring get secret external-prometheus-token -o json --request-timeout=30s
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  delegate_to: "{{ groups['control_plane'][0] }}"
+  become: true
   run_once: true
-  vars:
-    ansible_python_interpreter: "{{ ansible_playbook_python }}"
   register: k8s_prom_secret_raw
   until: k8s_prom_secret_raw.rc == 0
   retries: 3

@@ -16,8 +16,6 @@ pve_exporter_memory_max: 96M
 #   export MONITORING_CONFIG_DIR=~/code/nurcahyaari-lab-manifests/monitoring/config
 monitoring_config_dir: "{{ lookup('ansible.builtin.env', 'MONITORING_CONFIG_DIR') | default(inventory_dir ~ '/../../../nurcahyaari-lab-manifests/monitoring/config', true) }}"
 
-kubectl_context: homelab
-
 grafana_admin_password: "{{ vault_grafana_admin_password }}"
 telegram_bot_token: "{{ vault_telegram_bot_token }}"
 pve_token_value: "{{ vault_pve_token_value }}"

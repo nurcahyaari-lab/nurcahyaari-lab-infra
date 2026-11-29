@@ -1,25 +1,39 @@
 # Installs node_exporter, so Prometheus can read CPU, memory, disk and network of the machine.
 # The k8s nodes don't get this, they're scraped from inside the cluster.
+# Works on Ubuntu (apt + systemd) and Alpine (apk + OpenRC).
 # Above each task, "Manual:" shows the command that does the same thing by hand.
 ---
-# Manual:
-#   sudo apt-get update
-#   sudo apt-get install -y prometheus-node-exporter
-- name: Install node_exporter from the distro packages
+# Manual (Ubuntu): sudo apt-get update
+# Manual (Alpine): apk update
+- name: Refresh the package list (Ubuntu)
   ansible.builtin.apt:
-    name: prometheus-node-exporter
-    state: present
     update_cache: true
     cache_valid_time: 3600
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Refresh the package list (Alpine)
+  community.general.apk:
+    update_cache: true
+  when: ansible_facts['os_family'] == 'Alpine'
+  # apk always reports this as changed, but it only refreshes the package list
+  changed_when: false
+
+# Same package name on both (on Alpine it's in the community repo).
+# Manual (Ubuntu): sudo apt-get install -y prometheus-node-exporter
+# Manual (Alpine): apk add prometheus-node-exporter
+- name: Install node_exporter from the distro packages
+  ansible.builtin.package:
+    name: prometheus-node-exporter
+    state: present
   register: node_exporter_pkg
 
-# Manual:
-#   sudo systemctl enable --now prometheus-node-exporter
+# Manual (Ubuntu): sudo systemctl enable --now prometheus-node-exporter
+# Manual (Alpine): rc-update add node-exporter default && rc-service node-exporter start
 #   curl -s localhost:9100/metrics | head     # check: you should see metrics
 # Skipped in a dry run (--check) on a new machine: the package isn't really installed, so there's no service yet.
 - name: Make sure it runs now and at boot
-  ansible.builtin.systemd_service:
-    name: prometheus-node-exporter
+  ansible.builtin.service:
+    name: "{{ 'node-exporter' if ansible_facts['os_family'] == 'Alpine' else 'prometheus-node-exporter' }}"
     state: started
     enabled: true
   when: not (ansible_check_mode and node_exporter_pkg is changed)

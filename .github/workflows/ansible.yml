@@ -36,6 +36,7 @@ on:
           - tailscale_subnetting.yaml
           - monitoring.yaml
           - adguardhome.yaml
+          - netplan_routes.yaml
       limit:
         description: Only run on these hosts (ansible --limit), empty = all
         type: string

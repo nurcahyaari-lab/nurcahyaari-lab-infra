@@ -39,8 +39,8 @@ vms = {
 
 lxcs = {
   "adguardhome-lxc" = {
-    vm_id = 1001
+    vm_id        = 1001
     unprivileged = true
-    disk_gb = 1
+    disk_gb      = 1
   }
 }

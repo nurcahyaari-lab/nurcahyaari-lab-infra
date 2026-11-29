@@ -72,7 +72,8 @@ jobs:
           tofu_version: 1.13.9
           tofu_wrapper: false
 
-      - run: tofu fmt -check -recursive
+      - name: Check formatting (run `tofu fmt -recursive` locally to fix)
+        run: tofu fmt -check -recursive -diff
       - run: tofu init -input=false
       - run: tofu validate
       - run: tofu plan -input=false -lock-timeout=5m

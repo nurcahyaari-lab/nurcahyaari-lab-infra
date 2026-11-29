@@ -3,7 +3,7 @@
 #   ansible-playbook playbooks/common.yaml
 ---
 - name: Base setup
-  hosts: all:!proxmox!dns
+  hosts: all:!proxmox:!dns
   become: true
   roles:
     - common

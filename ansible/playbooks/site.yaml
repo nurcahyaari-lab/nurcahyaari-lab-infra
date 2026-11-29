@@ -31,3 +31,6 @@
 
 - name: Install adguardhome
   ansible.builtin.import_playbook: adguardhome.yaml
+
+- name: Netplan route too all hosts
+  ansible.builtin.import_playbook: netplan_routes.yaml

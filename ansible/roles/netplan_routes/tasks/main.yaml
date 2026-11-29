@@ -1,0 +1,36 @@
+# Route setup for Tailscale on all VMs / bare-metal.
+# Above each task, "Manual:" shows the command that does the same thing by hand.
+---
+# We don't edit 50-cloud-init.yaml: cloud-init generates it and can rewrite it.
+# Netplan merges every file in /etc/netplan in name order, so this file
+# adds the route on top of the cloud-init config, and it survives reboots.
+# Manual:
+#   sudo tee /etc/netplan/60-cloud-init.yaml <<'EOF'
+#   network:
+#     version: 2
+#     ethernets:
+#       eth0:
+#         dhcp4: true
+#         routes:
+#           - to: 10.10.0.0/16
+#             via: 192.168.1.1
+#   EOF
+#   sudo chown root:root /etc/netplan/60-cloud-init.yaml
+#   sudo chmod 0644 /etc/netplan/60-cloud-init.yaml
+#   sudo netplan apply      # what the "Apply netplan" handler runs
+- name: Tailscale IP route to all of the vm / bare-metal
+  ansible.builtin.copy:
+    dest: /etc/netplan/60-cloud-init.yaml
+    content: |
+      network:
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: true
+            routes:
+              - to: 10.10.0.0/16
+                via: 192.168.1.1
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply netplan

@@ -1,0 +1,6 @@
+# Runs only when the netplan file changed.
+# Manual:
+#   sudo netplan apply
+- name: Apply netplan
+  ansible.builtin.command:
+    cmd: netplan apply

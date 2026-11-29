@@ -10,6 +10,14 @@ resource "proxmox_virtual_environment_container" "ubuntu_container" {
     nesting = true
   }
 
+  cpu {
+    cores = each.value.cores
+  }
+
+  memory {
+    dedicated = each.value.memory
+  }
+
   initialization {
     hostname = each.key
 

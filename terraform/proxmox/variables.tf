@@ -60,6 +60,8 @@ variable "lxcs" {
   type = map(object({
     vm_id        = number
     unprivileged = bool
+    cores        = number
+    memory       = number
     disk_gb      = number
     ip           = string
   }))

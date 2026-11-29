@@ -87,7 +87,7 @@
     group: root
     mode: "0644"
   notify: Restart process-exporter
-  when: ansible_service_mgr == 'systemd'
+  when: ansible_facts['service_mgr'] == 'systemd'
 
 # The same service for Alpine (OpenRC). supervise-daemon restarts it if it crashes.
 # Manual:
@@ -112,7 +112,7 @@
     group: root
     mode: "0755"
   notify: Restart process-exporter
-  when: ansible_service_mgr == 'openrc'
+  when: ansible_facts['service_mgr'] == 'openrc'
 
 # If a task above changed something, the restart in handlers/main.yaml runs at the end of the play.
 # Manual (Ubuntu):
@@ -127,11 +127,11 @@
     daemon_reload: true
     enabled: true
     state: started
-  when: ansible_service_mgr == 'systemd'
+  when: ansible_facts['service_mgr'] == 'systemd'
 
 - name: Make sure it runs now and at boot (OpenRC)
   ansible.builtin.service:
     name: process-exporter
     enabled: true
     state: started
-  when: ansible_service_mgr == 'openrc'
+  when: ansible_facts['service_mgr'] == 'openrc'

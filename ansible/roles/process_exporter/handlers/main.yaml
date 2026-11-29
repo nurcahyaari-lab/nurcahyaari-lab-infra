@@ -12,11 +12,11 @@
     state: restarted
     daemon_reload: true
   listen: Restart process-exporter
-  when: ansible_service_mgr == 'systemd'
+  when: ansible_facts['service_mgr'] == 'systemd'
 
 - name: Restart process-exporter (OpenRC)
   ansible.builtin.service:
     name: process-exporter
     state: restarted
   listen: Restart process-exporter
-  when: ansible_service_mgr == 'openrc'
+  when: ansible_facts['service_mgr'] == 'openrc'

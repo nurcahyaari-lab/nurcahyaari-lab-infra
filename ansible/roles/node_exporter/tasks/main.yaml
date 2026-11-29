@@ -9,12 +9,12 @@
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
-  when: ansible_os_family == 'Debian'
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Refresh the package list (Alpine)
   community.general.apk:
     update_cache: true
-  when: ansible_os_family == 'Alpine'
+  when: ansible_facts['os_family'] == 'Alpine'
   # apk always reports this as changed, but it only refreshes the package list
   changed_when: false
 
@@ -33,7 +33,7 @@
 # Skipped in a dry run (--check) on a new machine: the package isn't really installed, so there's no service yet.
 - name: Make sure it runs now and at boot
   ansible.builtin.service:
-    name: "{{ 'node-exporter' if ansible_os_family == 'Alpine' else 'prometheus-node-exporter' }}"
+    name: "{{ 'node-exporter' if ansible_facts['os_family'] == 'Alpine' else 'prometheus-node-exporter' }}"
     state: started
     enabled: true
   when: not (ansible_check_mode and node_exporter_pkg is changed)

@@ -5,8 +5,8 @@
 ---
 - name: Stop if this isn't Alpine
   ansible.builtin.assert:
-    that: ansible_os_family == 'Alpine'
-    fail_msg: "This role is for Alpine (OpenRC). {{ inventory_hostname }} is {{ ansible_distribution }}."
+    that: ansible_facts['os_family'] == 'Alpine'
+    fail_msg: "This role is for Alpine (OpenRC). {{ inventory_hostname }} is {{ ansible_facts['distribution'] }}."
 
 # The "Check that DNS answers" task below uses dig.
 # Manual: apk add bind-tools

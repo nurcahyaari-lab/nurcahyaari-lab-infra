@@ -1,10 +1,10 @@
-# Sets up monitoring: node_exporter on monitoring + pve, and the whole stack on the monitoring VM.
+# Sets up monitoring: node_exporter on monitoring + pve + the dns LXC, and the whole stack on the monitoring VM.
 # Needs the vault secrets and the k8s token secret, see README.md#monitoring.
 # Run it with:
 #   ansible-playbook playbooks/monitoring.yaml --ask-vault-pass
 ---
 - name: Install node_exporter on every machine that isn't k8s node
-  hosts: monitoring:proxmox
+  hosts: monitoring:proxmox:dns
   become: true
   roles:
     - node_exporter

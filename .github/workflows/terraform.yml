@@ -48,6 +48,9 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment: homelab
+    permissions:
+      contents: read
+      pull-requests: write # to post the plan as a PR comment
     steps:
       - uses: actions/checkout@v7
 
@@ -76,7 +79,67 @@ jobs:
         run: tofu fmt -check -recursive -diff
       - run: tofu init -input=false
       - run: tofu validate
-      - run: tofu plan -input=false -lock-timeout=5m
+
+      # Keep going if the plan fails, so the error still gets posted to the PR.
+      - name: Plan
+        id: plan
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          tofu plan -input=false -lock-timeout=5m -no-color -out=tfplan 2>&1 | tee plan-log.txt
+          tofu show -no-color tfplan > plan.txt
+
+      # One comment per PR, edited in place on every push.
+      - name: Comment the plan on the PR
+        uses: actions/github-script@v7
+        env:
+          OUTCOME: ${{ steps.plan.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- tofu-plan -->';
+            const ok = process.env.OUTCOME === 'success';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+
+            // On success use the clean `tofu show` output, on failure the raw log with the error.
+            let text = fs.readFileSync(ok ? 'terraform/plan.txt' : 'terraform/plan-log.txt', 'utf8').trim();
+            const summary = ok
+              ? (text.match(/^(Plan: .*|No changes\..*)$/m) || ['Plan finished'])[0]
+              : 'Plan failed';
+
+            // Move the +/-/~ markers to the start of the line so GitHub colors them as a diff.
+            text = text.split('\n').map(l => l.replace(/^(\s*)([+\-~])(\s)/, (_, s, m, t) => (m === '~' ? '!' : m) + s + t)).join('\n');
+
+            // GitHub comments max out at 65536 characters.
+            const max = 60000;
+            if (text.length > max) text = text.slice(0, max) + '\n\n... truncated, see the full plan in the run log';
+
+            const body = [
+              marker,
+              `### ${ok ? '✅' : '❌'} OpenTofu plan: ${summary}`,
+              `Commit \`${context.payload.pull_request.head.sha.slice(0, 7)}\` · [run log](${runUrl})`,
+              '',
+              '<details><summary>Show plan</summary>',
+              '',
+              '```diff',
+              text,
+              '```',
+              '</details>',
+            ].join('\n');
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find(c => c.user.type === 'Bot' && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Fail the job if the plan failed
+        if: steps.plan.outcome != 'success'
+        run: exit 1
 
   apply:
     name: Apply

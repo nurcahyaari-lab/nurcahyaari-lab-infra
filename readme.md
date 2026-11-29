@@ -9,11 +9,11 @@ So yeah, terraform provisions the machine and ansible configures the machine
 
 ## The machines
 
-| name       | ip           | what it's for            |
-| ---------- | ------------ | ------------------------ |
-| k8s-cp     | 192.168.1.21 | kubernetes control plane |
-| k8s-worker | 192.168.1.22 | kubernetes worker        |
-| monitoring | 192.168.1.23 | monitoring |
+| name          | ip           | what it's for            |
+| ------------- | ------------ | ------------------------ |
+| k8s-cp        | 192.168.1.21 | kubernetes control plane |
+| k8s-worker    | 192.168.1.22 | kubernetes worker        |
+| monitoring-vm | 192.168.1.23 | monitoring (VM "monitoring" in Terraform) |
 
 All of them run Ubuntu 24.04 and you log in as `ubuntu` with the `~/.ssh/homelab` key.
 

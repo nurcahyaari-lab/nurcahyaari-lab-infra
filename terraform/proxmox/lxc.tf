@@ -15,7 +15,7 @@ resource "proxmox_virtual_environment_container" "ubuntu_container" {
 
     ip_config {
       ipv4 {
-        adress  = each.value.ip
+        address  = each.value.ip
         gateway = var.gateway
       }
     }

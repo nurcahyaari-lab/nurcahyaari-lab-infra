@@ -4,12 +4,23 @@
 #
 #   ../.github/scripts/ansible-changed-playbooks.sh <base-sha> <head-sha>
 #
+# A line is either "<playbook>" (run on all its hosts) or "<playbook>@<host>,<host>"
+# (run only on those hosts, with --limit).
+#
 # How a changed file maps to playbooks:
 #   playbooks/<name>.yaml        -> that playbook (site.yaml -> everything)
 #   roles/<role>/...             -> every playbook that lists the role
 #   inventory/group_vars/<group> -> every playbook whose hosts include that group (or all)
+#   inventory/hosts.ini          -> only the host lines that changed:
+#                                     the playbooks for that host's groups, limited to that host
+#                                     + common.yaml on all hosts if a host or IP was added/removed
+#                                       (every machine's /etc/hosts lists the others)
+#                                     a [group:vars] or [group:children] change -> everything
 #   *.md                         -> nothing
-#   anything else                -> site.yaml (inventory, ansible.cfg, requirements, ...)
+#   anything else                -> site.yaml (ansible.cfg, requirements, ...)
+#
+# Playbooks in never_limit always run on all their hosts, because one host needs
+# something another host makes during the run.
 #
 # Prints site.yaml if the commits can't be compared (first push, force-push).
 # Prints nothing if no ansible files changed.
@@ -17,6 +28,9 @@ set -euo pipefail
 
 base=$1
 head=$2
+
+# k8s_cluster.yaml: a worker joins with the token the control plane creates in the same run.
+never_limit="k8s_cluster.yaml"
 
 everything() {
   echo site.yaml
@@ -27,19 +41,45 @@ if [[ $base =~ ^0+$ ]] || ! changed=$(git diff --name-only --relative "$base" "$
   everything
 fi
 
+# One line per wanted run: "<playbook><TAB><limit>". An empty limit means all hosts.
+# Set limit=... in front of a call to add to limit those playbooks.
 want=""
+limit=""
 add() {
   local p
   for p in "$@"; do
     p=${p#playbooks/}
     [[ $p == site.yaml ]] && continue
-    want+="$p"$'\n'
+    if [[ " $never_limit " == *" $p "* ]]; then
+      want+="$p"$'\t\n'
+    else
+      want+="$p"$'\t'"$limit"$'\n'
+    fi
   done
 }
 
 # Word boundary that works in both GNU and BSD grep -E.
 b_start='(^|[^[:alnum:]_-])'
 b_end='([^[:alnum:]_-]|$)'
+
+# The playbooks whose "hosts:" line mentions any of these groups.
+playbooks_for_groups() {
+  local groups
+  groups=$(IFS='|'; echo "$*")
+  grep -lE "^[[:space:]]*hosts:.*${b_start}(${groups})${b_end}" playbooks/*.yaml || true
+}
+
+# The host lines of hosts.ini at a commit, as "<group><TAB><host><TAB><ansible_host><TAB><line>".
+inventory_entries() {
+  git show "$1:./inventory/hosts.ini" 2>/dev/null | awk '
+    /^[[:space:]]*([#;]|$)/ { next }
+    /^\[/ { group = $0; gsub(/^\[|\].*$/, "", group); next }
+    {
+      ip = ""
+      for (i = 2; i <= NF; i++) if ($i ~ /^ansible_host=/) ip = substr($i, 14)
+      print group "\t" $1 "\t" ip "\t" $0
+    }' || true
+}
 
 while IFS= read -r f; do
   [[ -z $f ]] && continue
@@ -63,7 +103,31 @@ while IFS= read -r f; do
       group=${group%.yml}
       [[ $group == all ]] && everything
       # shellcheck disable=SC2046
-      add $(grep -lE "^[[:space:]]*hosts:.*${b_start}(${group}|all)${b_end}" playbooks/*.yaml || true)
+      add $(playbooks_for_groups "$group" all)
+      ;;
+    inventory/hosts.ini)
+      old=$(inventory_entries "$base" | sort)
+      new=$(inventory_entries "$head" | sort)
+      added=$(comm -13 <(printf '%s\n' "$old") <(printf '%s\n' "$new") | awk NF)
+      removed=$(comm -23 <(printf '%s\n' "$old") <(printf '%s\n' "$new") | awk NF)
+
+      # Only comments or blank lines changed
+      [[ -z $added$removed ]] && continue
+
+      # [group:vars] and [group:children] can change any host, so don't guess
+      printf '%s\n%s\n' "$added" "$removed" | cut -f1 | grep -q : && everything
+
+      # A host or an IP was added or removed: /etc/hosts on every machine needs it
+      if [[ $(cut -f2,3 <<<"$old" | sort -u) != $(cut -f2,3 <<<"$new" | sort -u) ]]; then
+        add playbooks/common.yaml
+      fi
+
+      # Run the playbooks of each new or changed host line, only on those hosts.
+      # Lines that were only removed have no host left to run on.
+      [[ -z $added ]] && continue
+      hosts=$(cut -f2 <<<"$added" | awk '!seen[$0]++' | paste -sd, -)
+      # shellcheck disable=SC2046
+      limit=$hosts add $(playbooks_for_groups $(cut -f1 <<<"$added" | sort -u) all)
       ;;
     *.md)
       ;;
@@ -76,8 +140,17 @@ done <<<"$changed"
 [[ -z $want ]] && exit 0
 
 # Print in site.yaml order, then any playbook that isn't imported by site.yaml.
+# A playbook wanted on all hosts and on some hosts runs on all hosts.
 ordered=$(sed -nE 's/.*import_playbook:[[:space:]]*([^[:space:]]+).*/\1/p' playbooks/site.yaml)
+names=$(cut -f1 <<<"$want" | awk 'NF && !seen[$0]++')
 {
-  printf '%s\n' "$ordered" | grep -xF -f <(printf '%s' "$want") || true
-  printf '%s' "$want" | grep -vxF -f <(printf '%s\n' "$ordered") || true
-} | awk 'NF && !seen[$0]++'
+  printf '%s\n' "$ordered" | grep -xF -f <(printf '%s\n' "$names") || true
+  printf '%s\n' "$names" | grep -vxF -f <(printf '%s\n' "$ordered") || true
+} | awk 'NF && !seen[$0]++' | while IFS= read -r book; do
+  limits=$(awk -F'\t' -v b="$book" '$1 == b { print $2 }' <<<"$want")
+  if grep -qx '' <<<"$limits"; then
+    echo "$book"
+  else
+    echo "$book@$(tr ',' '\n' <<<"$limits" | awk 'NF && !seen[$0]++' | paste -sd, -)"
+  fi
+done

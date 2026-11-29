@@ -6,6 +6,7 @@ name: Ansible Deploy
 # push to main that touches ansible/ -> works out which playbooks the change affects
 #                                       (.github/scripts/ansible-changed-playbooks.sh),
 #                                       waits for approval, then runs only those
+#                                       (a hosts.ini change runs only on the hosts it changed)
 # manual run (Actions tab)           -> pick a playbook, optionally dry-run with --check
 on:
   pull_request:
@@ -166,13 +167,21 @@ jobs:
       - name: Run playbook
         id: run
         continue-on-error: ${{ github.event_name == 'pull_request' }}
+        # PLAYBOOKS is like "common.yaml adguardhome.yaml@adguardlxc":
+        # each one runs on its own, "@hosts" becomes --limit hosts.
         run: |
           set -o pipefail
-          read -ra books <<< "$PLAYBOOKS"
-          args=("${books[@]/#/playbooks/}")
-          [ -n "$LIMIT" ] && args+=(--limit "$LIMIT")
-          [ "$CHECK" = "true" ] && args+=(--check --diff)
-          ansible-playbook "${args[@]}" 2>&1 | tee run-log.txt
+          : > run-log.txt
+          for item in $PLAYBOOKS; do
+            book=${item%%@*}
+            limit=$LIMIT
+            [[ $item == *@* ]] && limit=${item#*@}
+            args=("playbooks/$book")
+            [ -n "$limit" ] && args+=(--limit "$limit")
+            [ "$CHECK" = "true" ] && args+=(--check --diff)
+            echo "### ansible-playbook ${args[*]}" | tee -a run-log.txt
+            ansible-playbook "${args[@]}" 2>&1 | tee -a run-log.txt
+          done
 
       # One comment per PR, edited in place on every push.
       - name: Comment the dry run on the PR
@@ -189,7 +198,9 @@ jobs:
 
             // Drop the color codes (ANSIBLE_FORCE_COLOR is on for the run log).
             let text = fs.readFileSync('ansible/run-log.txt', 'utf8').replace(/\x1b\[[0-9;]*m/g, '').trim();
-            const recap = (text.match(/^PLAY RECAP \*+\n([\s\S]*)$/m) || [, 'no recap, see the log'])[1].trim();
+            // One recap per playbook run, each under the command that ran it.
+            const recap = [...text.matchAll(/^(### ansible-playbook .*)$|^PLAY RECAP \*+\n((?:.+\n?)+)/gm)]
+              .map(m => m[1] || m[2].trim()).join('\n') || 'no recap, see the log';
 
             // GitHub comments max out at 65536 characters. Keep the end, that's where errors and the recap are.
             const max = 55000;

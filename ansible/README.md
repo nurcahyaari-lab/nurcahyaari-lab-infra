@@ -120,7 +120,7 @@ Before running `monitoring.yaml` I need a few things ready:
 
    The last one prints the token value once. That goes in vault as `vault_pve_token_value`.
 
-3. **The kubernetes token for Prometheus.** Prometheus scrapes the cluster from outside, so it needs a service account token. Ansible reads it with `kubectl` on my laptop (context `homelab`), from the `external-prometheus-token` secret in the `monitoring` namespace. So that secret has to exist in the cluster first, and my kubeconfig needs the `homelab` context.
+3. **The kubernetes token for Prometheus.** Prometheus scrapes the cluster from outside, so it needs a service account token. Ansible reads it with `kubectl` on the control plane (`k8s-cp`, using its `/etc/kubernetes/admin.conf`), from the `external-prometheus-token` secret in the `monitoring` namespace. So that secret has to exist in the cluster first. No kubeconfig is needed on my laptop or in CI.
 
 4. **The config files** live in the manifests repo, in `nurcahyaari-lab-manifests/monitoring/config/`: `prometheus/prometheus.yml`, `prometheus/rules/`, `alertmanager/alertmanager.yml`, `grafana/datasource.yml`. By default Ansible looks for that repo next to this one. If you cloned it somewhere else, set `MONITORING_CONFIG_DIR` to its `monitoring/config` folder (for example `export MONITORING_CONFIG_DIR=~/code/nurcahyaari-lab-manifests/monitoring/config`). The path is `monitoring_config_dir` in `group_vars/monitoring/monitoring.yaml`. `prometheus.yml` and `alertmanager.yml` get checked with promtool/amtool before they're installed, so a broken config won't replace the working one.
 
@@ -197,7 +197,7 @@ KUBECONFIG=~/.kube/homelab kubectl get nodes
 - **pods keep restarting right after init**: check containerd has `SystemdCgroup = true` and was restarted after.
 - **`Unsupported parameters` error**: a typo in a module option. The error lists the real names.
 - **`couldn't resolve module/action`**: either a typo in the module name or a collection that isn't installed.
-- **monitoring playbook fails on `Read the Kubernetes token secret`**: that's `kubectl` on the laptop. Try `kubectl --context homelab -n monitoring get secret external-prometheus-token` by hand.
+- **monitoring playbook fails on `Read the Kubernetes token secret`**: that's `kubectl` on `k8s-cp`. Try `sudo kubectl --kubeconfig /etc/kubernetes/admin.conf -n monitoring get secret external-prometheus-token` there by hand.
 - **`'vault_...' is undefined`**: forgot `--ask-vault-pass`, or the vault file doesn't have that key.
 - **a service won't start**: `journalctl -u <service> -n 50` on the monitoring VM. If it got killed, check `MemoryMax` in `group_vars/monitoring/monitoring.yaml`.
 - **`pve_up` is 0**: the token is wrong or doesn't have `PVEAuditor`. Test it with `curl -k -H 'Authorization: PVEAPIToken=prometheus@pve!monitoring=TOKEN' https://192.168.1.5:8006/api2/json/nodes`.

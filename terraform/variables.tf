@@ -71,3 +71,12 @@ variable "vms" {
     ip      = string # CIDR, e.g. 192.168.1.21/24
   }))
 }
+
+variable "lxcs" {
+  description = "Linux Containers spec sheet. Add an entry here to create another LXC."
+  type = map(object({
+    vm_id        = number
+    unprivileged = bool
+    disk_gb      = number
+  }))
+}

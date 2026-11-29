@@ -36,3 +36,11 @@ vms = {
     ip      = "192.168.1.23/24"
   }
 }
+
+lxcs = {
+  "adguardhome-lxc" = {
+    vm_id        = 1001
+    unprivileged = true
+    disk_gb      = 1
+  }
+}

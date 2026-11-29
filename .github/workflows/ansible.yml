@@ -27,6 +27,7 @@ on:
         default: site.yaml
         options:
           - site.yaml
+          - lxc_bootstrap.yaml
           - common.yaml
           - k8s_prerequisite.yaml
           - container_runtime.yaml

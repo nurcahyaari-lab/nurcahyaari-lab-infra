@@ -43,6 +43,7 @@ lxcs = {
     unprivileged = true
     cores        = 1
     memory       = 128
+    swap_memory  = 128
     disk_gb      = 1
     ip           = "192.168.1.24/24"
   }

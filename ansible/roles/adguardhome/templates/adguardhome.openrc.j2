@@ -1,0 +1,35 @@
+#!/sbin/openrc-run
+# Ansible managed (infra/ansible/roles/adguardhome/templates/adguardhome.openrc.j2).
+# The service for AdGuard Home on Alpine (OpenRC).
+
+name="AdGuard Home"
+description="Network-wide ads & trackers blocking DNS server"
+
+command="/opt/adguardhome/AdGuardHome"
+command_args="--config /var/lib/adguardhome/AdGuardHome.yaml \
+  --work-dir /var/lib/adguardhome \
+  --no-check-update \
+  --web-addr 0.0.0.0:{{ adguardhome_web_port }}"
+command_user="adguardhome:adguardhome"
+directory="/var/lib/adguardhome"
+
+# supervise-daemon restarts it if it crashes (like Restart=on-failure)
+supervisor="supervise-daemon"
+respawn_delay=5
+
+# DNS port 53 is below 1024, so a non-root user needs this capability to use it.
+# The ^ makes it an ambient capability, so the adguardhome user keeps it after start.
+capabilities="^cap_net_bind_service"
+
+output_log="/var/log/adguardhome.log"
+error_log="/var/log/adguardhome.log"
+
+depend() {
+	need net
+	after firewall
+}
+
+start_pre() {
+	# The log file must be writable by the adguardhome user
+	checkpath --file --owner "$command_user" --mode 0640 "$output_log"
+}

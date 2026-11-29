@@ -1,10 +1,22 @@
 # Runs once at the end of the play, only if a task notified it and that task changed something.
-# Manual:
+# Both listen to "Restart process-exporter", only the one for this machine's init system runs.
+# Manual (Ubuntu):
 #   sudo systemctl daemon-reload
 #   sudo systemctl restart process-exporter
+# Manual (Alpine):
+#   rc-service process-exporter restart
 ---
-- name: Restart process-exporter
+- name: Restart process-exporter (systemd)
   ansible.builtin.systemd_service:
     name: process-exporter
     state: restarted
     daemon_reload: true
+  listen: Restart process-exporter
+  when: ansible_service_mgr == 'systemd'
+
+- name: Restart process-exporter (OpenRC)
+  ansible.builtin.service:
+    name: process-exporter
+    state: restarted
+  listen: Restart process-exporter
+  when: ansible_service_mgr == 'openrc'

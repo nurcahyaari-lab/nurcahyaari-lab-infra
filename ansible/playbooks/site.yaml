@@ -4,6 +4,10 @@
 #
 # When you add a new playbook, add it to this list.
 ---
+# First, so new Alpine LXCs have SSH and Python before anything else connects to them.
+- name: Bootstrap Alpine LXCs
+  ansible.builtin.import_playbook: lxc_bootstrap.yaml
+
 - name: Base setup for every machine
   ansible.builtin.import_playbook: common.yaml
 

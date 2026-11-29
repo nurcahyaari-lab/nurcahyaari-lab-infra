@@ -1,7 +1,11 @@
-resource "proxmox_virtual_environment_container" "ubuntu_container" {
+moved {
+  from = proxmox_virtual_environment_container.ubuntu_container
+  to   = proxmox_virtual_environment_container.adguardhome_container
+}
+resource "proxmox_virtual_environment_container" "adguardhome_container" {
   for_each = var.lxcs
 
-  description = "Ubuntu Container managed by Opentofu"
+  description = "Alpine Container managed by Opentofu"
   vm_id       = each.value.vm_id
   node_name   = var.node_name
 
@@ -16,6 +20,8 @@ resource "proxmox_virtual_environment_container" "ubuntu_container" {
 
   memory {
     dedicated = each.value.memory
+    # Same amount of swap (from the host's swap), so a short spike slows down instead of getting OOM-killed.
+    swap = each.value.swap_memory
   }
 
   initialization {
@@ -49,10 +55,10 @@ resource "proxmox_virtual_environment_container" "ubuntu_container" {
   }
 
   operating_system {
-    template_file_id = proxmox_download_file.ubuntu_container_24_04.id
-    # Or you can use a volume ID, as obtained from a "pvesm list <storage>"
-    # template_file_id = "local:vztmpl/jammy-server-cloudimg-amd64.tar.gz"
-    type = "ubuntu"
+    # The Alpine template has no SSH server and no Python, so Ansible can't log in yet.
+    # ansible/playbooks/lxc_bootstrap.yaml installs them through pve (pct exec).
+    template_file_id = proxmox_download_file.alpine_container_3_24.id
+    type             = "alpine"
   }
 
   startup {

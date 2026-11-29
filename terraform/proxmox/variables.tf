@@ -62,6 +62,7 @@ variable "lxcs" {
     unprivileged = bool
     cores        = number
     memory       = number
+    swap_memory  = number
     disk_gb      = number
     ip           = string
   }))

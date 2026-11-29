@@ -8,7 +8,9 @@
 # (run only on those hosts, with --limit).
 #
 # How a changed file maps to playbooks:
-#   playbooks/<name>.yaml        -> that playbook (site.yaml -> everything)
+#   playbooks/<name>.yaml        -> that playbook
+#   playbooks/site.yaml          -> the playbooks it newly imports
+#                                     (anything besides imports/names/comments changed -> everything)
 #   roles/<role>/...             -> every playbook that lists the role
 #   inventory/group_vars/<group> -> every playbook whose hosts include that group (or all)
 #   inventory/hosts.ini          -> only the host lines that changed:
@@ -81,11 +83,27 @@ inventory_entries() {
     }' || true
 }
 
+# The playbooks site.yaml imports at a commit, one per line.
+site_imports() {
+  git show "$1:./playbooks/site.yaml" 2>/dev/null |
+    sed -nE 's/.*import_playbook:[[:space:]]*([^[:space:]#]+).*/\1/p' || true
+}
+
+# site.yaml at a commit without comments, blank lines, play names and imports.
+site_rest() {
+  git show "$1:./playbooks/site.yaml" 2>/dev/null |
+    grep -vE '^[[:space:]]*(#|$|-?[[:space:]]*name:|-?[[:space:]]*(ansible\.builtin\.)?import_playbook:)' || true
+}
+
 while IFS= read -r f; do
   [[ -z $f ]] && continue
   case $f in
     playbooks/site.yaml)
-      everything
+      # Only imports added/removed (and comments/names): run just the newly imported playbooks.
+      # Anything else changed in it -> everything.
+      [[ $(site_rest "$base") != $(site_rest "$head") ]] && everything
+      # shellcheck disable=SC2046
+      add $(comm -13 <(site_imports "$base" | sort -u) <(site_imports "$head" | sort -u))
       ;;
     playbooks/*.yaml)
       add "$f"
@@ -147,10 +165,11 @@ names=$(cut -f1 <<<"$want" | awk 'NF && !seen[$0]++')
   printf '%s\n' "$ordered" | grep -xF -f <(printf '%s\n' "$names") || true
   printf '%s\n' "$names" | grep -vxF -f <(printf '%s\n' "$ordered") || true
 } | awk 'NF && !seen[$0]++' | while IFS= read -r book; do
-  limits=$(awk -F'\t' -v b="$book" '$1 == b { print $2 }' <<<"$want")
-  if grep -qx '' <<<"$limits"; then
+  # Check for an all-hosts entry in awk: $(...) would drop a trailing empty limit.
+  if awk -F'\t' -v b="$book" '$1 == b && $2 == "" { f = 1 } END { exit !f }' <<<"$want"; then
     echo "$book"
   else
+    limits=$(awk -F'\t' -v b="$book" '$1 == b { print $2 }' <<<"$want")
     echo "$book@$(tr ',' '\n' <<<"$limits" | awk 'NF && !seen[$0]++' | paste -sd, -)"
   fi
 done

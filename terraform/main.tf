@@ -63,6 +63,7 @@ module "proxmox" {
   ssh_public_key  = var.ssh_public_key
   vm_password     = var.vm_password
   vms             = var.vms
+  lxcs            = var.lxcs
 }
 
 

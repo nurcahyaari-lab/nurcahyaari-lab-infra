@@ -1,0 +1,11 @@
+# Actions are pinned to commit SHAs (a tag can be moved, a SHA can't).
+# Dependabot opens a PR when a new version comes out, updating both the SHA and the "# vX.Y.Z" comment.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

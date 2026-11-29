@@ -33,7 +33,7 @@
 #   127.0.1.1 k8s-cp k8s-cp
 #   127.0.0.1 localhost
 #   192.168.1.22 k8s-worker
-#   192.168.1.23 monitoring
+#   192.168.1.23 monitoring-vm
 #   ::1 localhost ip6-localhost ip6-loopback
 #   ff02::1 ip6-allnodes
 #   ff02::2 ip6-allrouters

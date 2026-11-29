@@ -61,5 +61,6 @@ variable "lxcs" {
     vm_id        = number
     unprivileged = bool
     disk_gb      = number
+    ip           = string
   }))
 }

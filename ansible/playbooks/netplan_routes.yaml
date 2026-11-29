@@ -1,0 +1,4 @@
+- name: Tailscale netplan
+  hosts: all
+  roles:
+    - netplan_routes

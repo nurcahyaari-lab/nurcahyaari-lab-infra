@@ -1,10 +1,18 @@
 name: Ansible Deploy
 
+# PR that touches ansible/           -> dry run (--check --diff) of the playbooks the PR affects,
+#                                       result posted as a PR comment (no changes made)
+#                                       (for a full dry run: manual run, site.yaml, tick "Dry run")
 # push to main that touches ansible/ -> works out which playbooks the change affects
 #                                       (.github/scripts/ansible-changed-playbooks.sh),
 #                                       waits for approval, then runs only those
+#                                       (a hosts.ini change runs only on the hosts it changed)
 # manual run (Actions tab)           -> pick a playbook, optionally dry-run with --check
 on:
+  pull_request:
+    paths:
+      - ansible/**
+      - .github/workflows/ansible.yml
   push:
     branches:
       - main
@@ -48,6 +56,8 @@ jobs:
   # the deploy job is skipped and no approval is requested.
   plan:
     name: Pick playbooks
+    # PRs from forks get no secrets
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     outputs:
       playbooks: ${{ steps.pick.outputs.playbooks }}
@@ -64,9 +74,15 @@ jobs:
           INPUT_PLAYBOOK: ${{ inputs.playbook }}
           BASE: ${{ github.event.before }}
           HEAD: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
             playbooks=$INPUT_PLAYBOOK
+          elif [ "$EVENT" = "pull_request" ]; then
+            # Diff from where the branch left main, so commits on main since then don't count.
+            base=$(git merge-base "$PR_BASE" "$PR_HEAD")
+            playbooks=$(../.github/scripts/ansible-changed-playbooks.sh "$base" "$PR_HEAD" | tr '\n' ' ')
           else
             playbooks=$(../.github/scripts/ansible-changed-playbooks.sh "$BASE" "$HEAD" | tr '\n' ' ')
           fi
@@ -75,17 +91,23 @@ jobs:
 
   deploy:
     name: Ansible Playbook Deploy
+    # A stuck task would otherwise hold the "ansible" concurrency group (and block deploys) for up to 6h.
+    timeout-minutes: 30
     needs: plan
     if: needs.plan.outputs.playbooks != ''
     runs-on: ubuntu-latest
     environment: homelab
+    permissions:
+      contents: read
+      pull-requests: write # to post the dry run as a PR comment
     defaults:
       run:
         working-directory: ansible
     env:
       PLAYBOOKS: ${{ needs.plan.outputs.playbooks }}
       LIMIT: ${{ inputs.limit }}
-      CHECK: ${{ inputs.check && 'true' || 'false' }}
+      # PRs are always a dry run
+      CHECK: ${{ (github.event_name == 'pull_request' || inputs.check) && 'true' || 'false' }}
       ANSIBLE_FORCE_COLOR: "true"
       ANSIBLE_VAULT_PASSWORD_FILE: ${{ github.workspace }}/.vault-pass
       MONITORING_CONFIG_DIR: ${{ github.workspace }}/manifests/monitoring/config
@@ -141,10 +163,76 @@ jobs:
       - name: Ping all the hosts
         run: ansible all -m ping
 
+      # On a PR, keep going if it fails, so the error still gets posted to the PR.
       - name: Run playbook
+        id: run
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        # PLAYBOOKS is like "common.yaml adguardhome.yaml@adguardlxc":
+        # each one runs on its own, "@hosts" becomes --limit hosts.
         run: |
-          read -ra books <<< "$PLAYBOOKS"
-          args=("${books[@]/#/playbooks/}")
-          [ -n "$LIMIT" ] && args+=(--limit "$LIMIT")
-          [ "$CHECK" = "true" ] && args+=(--check --diff)
-          ansible-playbook "${args[@]}"
+          set -o pipefail
+          : > run-log.txt
+          for item in $PLAYBOOKS; do
+            book=${item%%@*}
+            limit=$LIMIT
+            [[ $item == *@* ]] && limit=${item#*@}
+            args=("playbooks/$book")
+            [ -n "$limit" ] && args+=(--limit "$limit")
+            [ "$CHECK" = "true" ] && args+=(--check --diff)
+            echo "### ansible-playbook ${args[*]}" | tee -a run-log.txt
+            ansible-playbook "${args[@]}" 2>&1 | tee -a run-log.txt
+          done
+
+      # One comment per PR, edited in place on every push.
+      - name: Comment the dry run on the PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          OUTCOME: ${{ steps.run.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- ansible-check -->';
+            const ok = process.env.OUTCOME === 'success';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+
+            // Drop the color codes (ANSIBLE_FORCE_COLOR is on for the run log).
+            let text = fs.readFileSync('ansible/run-log.txt', 'utf8').replace(/\x1b\[[0-9;]*m/g, '').trim();
+            // One recap per playbook run, each under the command that ran it.
+            const recap = [...text.matchAll(/^(### ansible-playbook .*)$|^PLAY RECAP \*+\n((?:.+\n?)+)/gm)]
+              .map(m => m[1] || m[2].trim()).join('\n') || 'no recap, see the log';
+
+            // GitHub comments max out at 65536 characters. Keep the end, that's where errors and the recap are.
+            const max = 55000;
+            if (text.length > max) text = '... truncated, see the full output in the run log\n\n' + text.slice(-max);
+
+            const body = [
+              marker,
+              `### ${ok ? '✅' : '❌'} Ansible dry run (--check --diff): ${process.env.PLAYBOOKS}`,
+              `Commit \`${context.payload.pull_request.head.sha.slice(0, 7)}\` · [run log](${runUrl})`,
+              '',
+              '```',
+              recap,
+              '```',
+              '',
+              '<details><summary>Show output</summary>',
+              '',
+              '```diff',
+              text,
+              '```',
+              '</details>',
+            ].join('\n');
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find(c => c.user.type === 'Bot' && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Fail the job if the dry run failed
+        if: steps.run.outcome != 'success'
+        run: exit 1

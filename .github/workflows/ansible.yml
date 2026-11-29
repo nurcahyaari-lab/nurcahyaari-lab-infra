@@ -1,7 +1,8 @@
 name: Ansible Deploy
 
-# PR that touches ansible/           -> dry run (--check --diff) of site.yaml (all playbooks),
+# PR that touches ansible/           -> dry run (--check --diff) of the playbooks the PR affects,
 #                                       result posted as a PR comment (no changes made)
+#                                       (for a full dry run: manual run, site.yaml, tick "Dry run")
 # push to main that touches ansible/ -> works out which playbooks the change affects
 #                                       (.github/scripts/ansible-changed-playbooks.sh),
 #                                       waits for approval, then runs only those
@@ -72,12 +73,15 @@ jobs:
           INPUT_PLAYBOOK: ${{ inputs.playbook }}
           BASE: ${{ github.event.before }}
           HEAD: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
             playbooks=$INPUT_PLAYBOOK
           elif [ "$EVENT" = "pull_request" ]; then
-            # Dry run everything, so a PR shows its effect on every playbook and host.
-            playbooks=site.yaml
+            # Diff from where the branch left main, so commits on main since then don't count.
+            base=$(git merge-base "$PR_BASE" "$PR_HEAD")
+            playbooks=$(../.github/scripts/ansible-changed-playbooks.sh "$base" "$PR_HEAD" | tr '\n' ' ')
           else
             playbooks=$(../.github/scripts/ansible-changed-playbooks.sh "$BASE" "$HEAD" | tr '\n' ' ')
           fi
@@ -86,6 +90,8 @@ jobs:
 
   deploy:
     name: Ansible Playbook Deploy
+    # A stuck task would otherwise hold the "ansible" concurrency group (and block deploys) for up to 6h.
+    timeout-minutes: 30
     needs: plan
     if: needs.plan.outputs.playbooks != ''
     runs-on: ubuntu-latest

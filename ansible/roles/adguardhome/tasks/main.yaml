@@ -124,8 +124,9 @@
     path: /var/lib/adguardhome/AdGuardHome.yaml
   register: adguardhome_config
 
+# Skipped in a dry run (--check): nothing was installed, so the wizard isn't there to answer.
 - name: Run the setup wizard through its API
-  when: not adguardhome_config.stat.exists
+  when: not adguardhome_config.stat.exists and not ansible_check_mode
   block:
     - name: Wait for the wizard on port {{ adguardhome_web_port }}
       ansible.builtin.wait_for:
@@ -158,7 +159,10 @@
 
 # Manual: Filters → DNS rewrites → Add DNS rewrite in the web UI.
 # Or: curl -u admin:PASS http://127.0.0.1:3005/control/rewrite/list
+# It only reads, so it also runs in a dry run (check_mode: false), unless AdGuard Home isn't set up yet.
 - name: Read the current DNS rewrites
+  check_mode: false
+  when: adguardhome_config.stat.exists or not ansible_check_mode
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ adguardhome_web_port }}/control/rewrite/list"
     url_username: "{{ adguardhome_admin_user }}"
@@ -186,7 +190,8 @@
   loop_control:
     label: "{{ item.domain }} -> {{ item.answer }}"
   when: >-
-    adguardhome_current_rewrites.json
+    adguardhome_current_rewrites.json is not defined
+    or adguardhome_current_rewrites.json
     | selectattr('domain', 'equalto', item.domain)
     | selectattr('answer', 'equalto', item.answer)
     | list | length == 0

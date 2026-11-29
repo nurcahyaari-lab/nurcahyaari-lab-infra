@@ -69,4 +69,5 @@
 # Manual: no command. This is like copying the line to the worker.
 - name: Share the join command with worker nodes
   ansible.builtin.set_fact:
-    k8s_join_command: "{{ k8s_join.stdout }}"
+    # In a dry run the token isn't created (that would make a real token), so use a placeholder.
+    k8s_join_command: "{{ k8s_join.stdout | default('kubeadm join (no token in a dry run)') }}"

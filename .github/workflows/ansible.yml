@@ -161,8 +161,9 @@ jobs:
           pip install ansible-core
           ansible-galaxy collection install -r requirements.yaml
 
-      - name: Ping all the hosts
-        run: ansible all -m ping
+      # Not the LXCs: a new one has no SSH until playbooks/lxc_bootstrap.yaml (run below) installs it.
+      - name: Ping all the hosts (except LXCs)
+        run: ansible 'all:!lxc' -m ping
 
       # On a PR, keep going if it fails, so the error still gets posted to the PR.
       - name: Run playbook

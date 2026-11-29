@@ -1,5 +1,5 @@
 # The Alpine LXC template has no SSH server and no Python, so Ansible can't log in to a new LXC.
-# This installs them from pve with `pct exec`, for every host with lxc_vmid in hosts.ini.
+# This installs them from pve with `pct exec`, for every host in the [lxc] group (each needs lxc_vmid).
 # GNU tar too: Ansible's unarchive module doesn't work with busybox tar.
 # Run it with:
 #   ansible-playbook playbooks/lxc_bootstrap.yaml --ask-vault-pass
@@ -13,7 +13,7 @@
 # The play runs "on" each LXC (so --limit adguardlxc works), but nothing connects to the LXC:
 # facts are off, and the only task is run on pve (delegate_to).
 - name: Install SSH and Python in the Alpine LXCs
-  hosts: all
+  hosts: lxc
   gather_facts: false
   tasks:
     # Does nothing if they're already there, so it's safe to run again.
@@ -30,6 +30,5 @@
             command -v sshd >/dev/null && command -v python3 >/dev/null && tar --version 2>/dev/null | grep -q GNU && exit 0;
             apk add --no-cache openssh python3 tar && rc-update add sshd default && rc-service sshd start && echo INSTALLED
       delegate_to: "{{ groups['proxmox'][0] }}"
-      when: lxc_vmid is defined
       register: lxc_bootstrap
       changed_when: "'INSTALLED' in lxc_bootstrap.stdout"

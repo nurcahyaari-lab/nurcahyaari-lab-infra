@@ -34,11 +34,8 @@
 - name: Update containerd config registry
   ansible.builtin.lineinfile:
     path: /etc/containerd/config.toml
-    insertafter: '^\s*\[plugins\.[''"]io\.containerd\.cri\.v1\.images[''"]\.registry\]'
-    regexp: '^\s*config_path\s*='
-    line: |
-      config_path = "/etc/containerd/certs.d"
-    state: present
+    regexp: '(^\s*\[plugins\.''io\.containerd\.cri\.v1\.images''\.registry\]\s*\n\s*config_path\s*=\s*).*$'
+    replace: '\1"/etc/containerd/certs.d"'
   notify: Restart containerd
 
 # Manual:

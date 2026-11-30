@@ -32,7 +32,7 @@
 #   sudo sed -i 's|^\(\s*config_path\s*=\).*|\1 "/etc/containerd/certs.d"|' /etc/containerd/config.toml
 #   grep config_path /etc/containerd/config.toml     # check: it should show config_path = "/etc/containerd/certs.d"
 - name: Update containerd config registry
-  ansible.builtin.lineinfile:
+  ansible.builtin.replace:
     path: /etc/containerd/config.toml
     regexp: '(^\s*\[plugins\.''io\.containerd\.cri\.v1\.images''\.registry\]\s*\n\s*config_path\s*=\s*).*$'
     replace: '\1"/etc/containerd/certs.d"'

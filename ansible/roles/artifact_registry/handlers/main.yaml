@@ -1,0 +1,11 @@
+# Handlers only run when a task asks for them with "notify", and only if that task changed something.
+---
+# Runs after the lab.internal DNS config in /etc/systemd/resolved.conf.d changes,
+# so the node starts sending lab.internal lookups to the internal DNS server.
+# Manual:
+#   sudo systemctl restart systemd-resolved
+#   resolvectl status     # check: 192.168.1.24 should be listed with ~lab.internal
+- name: Restart systemd-resolved
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: restarted

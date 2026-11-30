@@ -1,0 +1,72 @@
+# Lets the Kubernetes nodes pull images from the internal registry
+# (registry.nurcahyaari.lab.internal).
+# Above each task, "Manual:" shows the command that does the same thing by hand.
+---
+# Manual:
+#   sudo mkdir -p /etc/systemd/resolved.conf.d
+- name: Create /etc/systemd/resolved.conf.d directory
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    mode: '0755'
+
+# Manual:
+#   sudo tee /etc/systemd/resolved.conf.d/lab-internal.conf <<'EOF'
+#   [Resolve]
+#   DNS=192.168.1.24
+#   Domains=~lab.internal
+#   EOF
+#   sudo systemctl restart systemd-resolved
+#   resolvectl query registry.nurcahyaari.lab.internal     # check: it should return an IP
+- name: Send lab.internal DNS queries to the internal DNS server
+  ansible.builtin.copy:
+    dest: /etc/systemd/resolved.conf.d/lab-internal.conf
+    content: |
+      [Resolve]
+      DNS=192.168.1.24
+      Domains=~lab.internal
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart systemd-resolved
+
+# Manual:
+#   sudo mkdir -p /etc/containerd/certs.d/registry.nurcahyaari.lab.internal
+- name: Create /etc/containerd/certs.d/registry.nurcahyaari.lab.internal directory
+  ansible.builtin.file:
+    path: /etc/containerd/certs.d/registry.nurcahyaari.lab.internal
+    state: directory
+    mode: '0755'
+
+# Manual:
+#   sudo tee /etc/containerd/certs.d/registry.nurcahyaari.lab.internal/hosts.toml <<'EOF'
+#   server = "http://registry.nurcahyaari.lab.internal"
+#   [host."http://registry.nurcahyaari.lab.internal"]
+#     capabilities = ["pull", "resolve"]
+#   EOF
+- name: Configure containerd to pull from the internal registry over HTTP
+  ansible.builtin.copy:
+    dest: /etc/containerd/certs.d/registry.nurcahyaari.lab.internal/hosts.toml
+    content: |
+      server = "http://registry.nurcahyaari.lab.internal"
+      [host."http://registry.nurcahyaari.lab.internal"]
+        capabilities = ["pull", "resolve"]
+    owner: root
+    group: root
+    mode: '0644'
+
+# Manual:
+#   sudo containerd config dump
+- name: Read the effective containerd config
+  ansible.builtin.command: containerd config dump
+  register: containerd_config
+  changed_when: false
+
+# Manual:
+#   sudo containerd config dump | grep config_path      # must include /etc/containerd/certs.d
+- name: Check that containerd reads registry config from /etc/containerd/certs.d
+  ansible.builtin.assert:
+    that:
+      - containerd_config.stdout is search('config_path\s*=\s*"[^"]*/etc/containerd/certs\.d')
+    fail_msg: "containerd config_path does not include /etc/containerd/certs.d, so hosts.toml will be ignored"
+    success_msg: "containerd config_path is set correctly"

@@ -13,13 +13,13 @@
 #     ethernets:
 #       eth0:
 #         routes:
-#           - to: 10.10.0.0/16
+#           - to: 100.64.0.0/10
 #             via: 192.168.1.5
 #   EOF
 #   sudo chown root:root /etc/netplan/60-tailscale-routes.yaml
 #   sudo chmod 0600 /etc/netplan/60-tailscale-routes.yaml     # netplan warns if others can read it
 #   sudo netplan apply      # what the "Apply netplan" handler runs
-#   ip route show 10.10.0.0/16     # check: "10.10.0.0/16 via 192.168.1.5 dev eth0"
+#   ip route get 100.116.185.117   # check (pve's tailnet IP): "via 192.168.1.5 dev eth0"
 - name: Tailscale IP route to all of the vm / bare-metal
   ansible.builtin.copy:
     dest: /etc/netplan/60-tailscale-routes.yaml
@@ -29,8 +29,8 @@
         ethernets:
           eth0:
             routes:
-              - to: 10.10.0.0/16
-                via: 192.168.1.5
+              - to: 100.64.0.0/10
+                via: 192.168.1.5 
     owner: root
     group: root
     mode: "0600"

@@ -67,6 +67,6 @@
 - name: Check that containerd reads registry config from /etc/containerd/certs.d
   ansible.builtin.assert:
     that:
-      - containerd_config.stdout is search('config_path\s*=\s*"[^"]*/etc/containerd/certs\.d')
+      - containerd_config.stdout is search('io\.containerd\.cri\.v1\.images\S*\.registry\]\s*\n\s*config_path\s*=\s*\S*/etc/containerd/certs\.d')
     fail_msg: "containerd config_path does not include /etc/containerd/certs.d, so hosts.toml will be ignored"
     success_msg: "containerd config_path is set correctly"

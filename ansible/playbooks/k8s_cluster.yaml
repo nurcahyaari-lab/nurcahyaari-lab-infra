@@ -21,3 +21,9 @@
   become: true
   roles:
     - k8s_worker_node
+
+- name: Configure all nodes to pull images from the internal registry
+  hosts: k8s
+  become: true
+  roles:
+    - artifact_registry

@@ -61,6 +61,7 @@
   ansible.builtin.command: containerd config dump
   register: containerd_config
   changed_when: false
+  check_mode: false
 
 # Manual:
 #   sudo containerd config dump | grep config_path      # must include /etc/containerd/certs.d

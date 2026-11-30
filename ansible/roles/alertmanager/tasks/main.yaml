@@ -23,6 +23,8 @@
     checksum: "sha256:{{ alertmanager_url }}/sha256sums.txt"
     dest: "/tmp/alertmanager-{{ alertmanager_version }}.tar.gz"
     mode: "0644"
+  register: alertmanager_download
+
 
 # Manual:
 #   sudo tar -xzf /tmp/alertmanager-$V.linux-amd64.tar.gz -C /opt
@@ -32,6 +34,7 @@
     dest: /opt
     remote_src: true
     creates: "/opt/alertmanager-{{ alertmanager_version }}.linux-amd64/alertmanager"
+  when: not (ansible_check_mode and alertmanager_download is changed)
 
 # Manual:
 #   sudo ln -sfn /opt/alertmanager-$V.linux-amd64 /opt/alertmanager
@@ -40,6 +43,7 @@
     src: "/opt/alertmanager-{{ alertmanager_version }}.linux-amd64"
     dest: /opt/alertmanager
     state: link
+  when: not (ansible_check_mode and alertmanager_download is changed)
   notify: Restart alertmanager
 
 # Manual:

@@ -42,6 +42,7 @@
     checksum: "sha256:{{ adguardhome_url }}/checksums.txt"
     dest: "/tmp/adguardhome-{{ adguardhome_version }}.tar.gz"
     mode: "0644"
+  register: adguardhome_download
 
 # The paths in the tarball look like ./AdGuardHome/AdGuardHome.
 # --strip-components=2 drops the "./" and the "AdGuardHome/" folder, so the binary lands at /opt/adguardhome-$V/AdGuardHome.
@@ -54,6 +55,7 @@
     state: directory
     mode: "0755"
 
+
 - name: Unpack it
   ansible.builtin.unarchive:
     src: "/tmp/adguardhome-{{ adguardhome_version }}.tar.gz"
@@ -61,6 +63,7 @@
     remote_src: true
     extra_opts: [--strip-components=2]
     creates: "/opt/adguardhome-{{ adguardhome_version }}/AdGuardHome"
+  when: not (ansible_check_mode and adguardhome_download is changed)
 
 # Manual:
 #   ln -sfn /opt/adguardhome-$V /opt/adguardhome
@@ -69,6 +72,7 @@
     src: "/opt/adguardhome-{{ adguardhome_version }}"
     dest: /opt/adguardhome
     state: link
+  when: not (ansible_check_mode and adguardhome_download is changed)
   notify: Restart adguardhome
 
 # AdGuard Home writes its own config here, so this folder must be writable by it.

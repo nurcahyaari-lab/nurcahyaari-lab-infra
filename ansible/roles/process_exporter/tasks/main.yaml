@@ -13,6 +13,8 @@
     checksum: "sha256:{{ process_exporter_url }}/checksums.txt"
     dest: "/tmp/process-exporter-{{ process_exporter_version }}.tar.gz"
     mode: "0644"
+  register: process_exporter_download
+
 
 # Manual:
 #   sudo tar -xzf /tmp/process-exporter-0.8.7.linux-amd64.tar.gz -C /opt
@@ -22,6 +24,7 @@
     dest: /opt
     remote_src: true
     creates: "/opt/process-exporter-{{ process_exporter_version }}.linux-amd64/process-exporter"
+  when: not (ansible_check_mode and process_exporter_download is changed)
 
 # The service always runs /opt/process-exporter, so to upgrade we only move this link.
 # Manual:
@@ -31,6 +34,7 @@
     src: "/opt/process-exporter-{{ process_exporter_version }}.linux-amd64"
     dest: /opt/process-exporter
     state: link
+  when: not (ansible_check_mode and process_exporter_download is changed)
   notify: Restart process-exporter
 
 # Manual:

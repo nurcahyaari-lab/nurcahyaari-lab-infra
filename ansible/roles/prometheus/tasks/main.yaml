@@ -22,6 +22,8 @@
     checksum: "sha256:{{ prometheus_url }}/sha256sums.txt"
     dest: "/tmp/prometheus-{{ prometheus_version }}.tar.gz"
     mode: "0644"
+  register: prometheus_download
+
 
 # Manual:
 #   sudo tar -xzf /tmp/prometheus-$V.linux-amd64.tar.gz -C /opt
@@ -31,6 +33,7 @@
     dest: /opt
     remote_src: true
     creates: "/opt/prometheus-{{ prometheus_version }}.linux-amd64/prometheus"
+  when: not (ansible_check_mode and prometheus_download is changed)
 
 # Manual:
 #   sudo ln -sfn /opt/prometheus-$V.linux-amd64 /opt/prometheus
@@ -39,6 +42,7 @@
     src: "/opt/prometheus-{{ prometheus_version }}.linux-amd64"
     dest: /opt/prometheus
     state: link
+  when: not (ansible_check_mode and prometheus_download is changed)
   notify: Restart prometheus
 
 # Manual:

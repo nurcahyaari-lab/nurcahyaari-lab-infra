@@ -26,6 +26,21 @@
     creates: /etc/containerd/config.toml
   notify: Restart containerd
 
+# Tells containerd to read per-registry settings (hosts.toml) from /etc/containerd/certs.d.
+# The artifact_registry role puts the internal registry's hosts.toml there.
+# Manual:
+#   sudo sed -i 's|^\(\s*config_path\s*=\).*|\1 "/etc/containerd/certs.d"|' /etc/containerd/config.toml
+#   grep config_path /etc/containerd/config.toml     # check: it should show config_path = "/etc/containerd/certs.d"
+- name: Update containerd config registry
+  ansible.builtin.lineinfile:
+    path: /etc/containerd/config.toml
+    insertafter: '^\s*\[plugins\.[''"]io\.containerd\.cri\.v1\.images[''"]\.registry\]'
+    regexp: '^\s*config_path\s*='
+    line: |
+      config_path = "/etc/containerd/certs.d"
+    state: present
+  notify: Restart containerd
+
 # Manual:
 #   sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
 #   grep SystemdCgroup /etc/containerd/config.toml     # check: it should show "SystemdCgroup = true"

@@ -10,12 +10,6 @@ alertmanager_memory_max: 64M
 grafana_memory_max: 512M
 pve_exporter_memory_max: 96M
 
-# The prometheus/alertmanager/grafana config files live in the manifests repo.
-# By default I look for it next to this repo (homelab/nurcahyaari-lab-manifests).
-# If you cloned it somewhere else, point MONITORING_CONFIG_DIR at its monitoring/config folder:
-#   export MONITORING_CONFIG_DIR=~/code/nurcahyaari-lab-manifests/monitoring/config
-monitoring_config_dir: "{{ lookup('ansible.builtin.env', 'MONITORING_CONFIG_DIR') | default(inventory_dir ~ '/../../../nurcahyaari-lab-manifests/monitoring/config', true) }}"
-
 grafana_admin_password: "{{ vault_grafana_admin_password }}"
 telegram_bot_token: "{{ vault_telegram_bot_token }}"
 pve_token_value: "{{ vault_pve_token_value }}"

@@ -103,13 +103,13 @@
     label: "{{ item.name }}"
   no_log: true
 
-# Manual (from the laptop):
-#   scp -J pve ../nurcahyaari-lab-manifests/monitoring/config/prometheus/rules/* ubuntu@192.168.1.23:/tmp/
+# Manual (from the laptop, in ansible/):
+#   scp -J pve roles/prometheus/files/rules/* ubuntu@192.168.1.23:/tmp/
 #   ssh -J pve ubuntu@192.168.1.23 'sudo cp /tmp/*.yml /etc/prometheus/rules/'
 #   sudo systemctl reload prometheus
-- name: Install the alert rules (from the manifests repo)
+- name: Install the alert rules (files/rules/)
   ansible.builtin.copy:
-    src: "{{ monitoring_config_dir }}/prometheus/rules/"
+    src: rules/
     dest: /etc/prometheus/rules/
     mode: "0644"
   notify: Reload prometheus
@@ -118,9 +118,9 @@
 #   /opt/prometheus/promtool check config /tmp/prometheus.yml     # check: it should say SUCCESS
 #   sudo cp /tmp/prometheus.yml /etc/prometheus/prometheus.yml
 #   sudo systemctl reload prometheus
-- name: Install prometheus.yml (from the manifests repo; promtool checks it first)
+- name: Install prometheus.yml (files/prometheus.yml; promtool checks it first)
   ansible.builtin.copy:
-    src: "{{ monitoring_config_dir }}/prometheus/prometheus.yml"
+    src: prometheus.yml
     dest: /etc/prometheus/prometheus.yml
     mode: "0644"
     validate: /opt/prometheus/promtool check config %s

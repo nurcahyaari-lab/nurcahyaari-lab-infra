@@ -122,7 +122,7 @@ Before running `monitoring.yaml` I need a few things ready:
 
 3. **The kubernetes token for Prometheus.** Prometheus scrapes the cluster from outside, so it needs a service account token. Ansible reads it with `kubectl` on the control plane (`k8s-cp`, using its `/etc/kubernetes/admin.conf`), from the `external-prometheus-token` secret in the `monitoring` namespace. So that secret has to exist in the cluster first. No kubeconfig is needed on my laptop or in CI.
 
-4. **The config files** live in the manifests repo, in `nurcahyaari-lab-manifests/monitoring/config/`: `prometheus/prometheus.yml`, `prometheus/rules/`, `alertmanager/alertmanager.yml`, `grafana/datasource.yml`. By default Ansible looks for that repo next to this one. If you cloned it somewhere else, set `MONITORING_CONFIG_DIR` to its `monitoring/config` folder (for example `export MONITORING_CONFIG_DIR=~/code/nurcahyaari-lab-manifests/monitoring/config`). The path is `monitoring_config_dir` in `group_vars/monitoring/monitoring.yaml`. `prometheus.yml` and `alertmanager.yml` get checked with promtool/amtool before they're installed, so a broken config won't replace the working one.
+4. **The config files** live in each role's `files/` folder: `roles/prometheus/files/prometheus.yml`, `roles/prometheus/files/rules/`, `roles/alertmanager/files/alertmanager.yml`, `roles/grafana/files/datasource.yml`. Changing one of them counts as a change to that role, so CI runs `monitoring.yaml` on its own. `prometheus.yml` and `alertmanager.yml` get checked with promtool/amtool before they're installed, so a broken config won't replace the working one.
 
 Then:
 

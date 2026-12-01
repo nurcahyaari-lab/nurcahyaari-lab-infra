@@ -90,9 +90,9 @@
 # Manual (after copying datasources.yml to /tmp on the VM):
 #   sudo install -o root -g grafana -m 0640 /tmp/datasources.yml /etc/grafana/provisioning/datasources/datasources.yml
 #   sudo systemctl restart grafana-server
-- name: Provision the data sources (from the manifests repo)
+- name: Provision the data sources (files/datasource.yml)
   ansible.builtin.copy:
-    src: "{{ monitoring_config_dir }}/grafana/datasource.yml"
+    src: datasource.yml
     dest: /etc/grafana/provisioning/datasources/datasources.yml
     owner: root
     group: grafana

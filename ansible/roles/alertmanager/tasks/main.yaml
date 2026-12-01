@@ -80,9 +80,9 @@
 #   /opt/alertmanager/amtool check-config /tmp/alertmanager.yml     # check: it should say SUCCESS
 #   sudo install -o root -g alertmanager -m 0640 /tmp/alertmanager.yml /etc/alertmanager/alertmanager.yml
 #   sudo systemctl reload alertmanager
-- name: Install alertmanager.yml (from the manifests repo; amtool checks it first)
+- name: Install alertmanager.yml (files/alertmanager.yml; amtool checks it first)
   ansible.builtin.copy:
-    src: "{{ monitoring_config_dir }}/alertmanager/alertmanager.yml"
+    src: alertmanager.yml
     dest: /etc/alertmanager/alertmanager.yml
     owner: root
     group: alertmanager

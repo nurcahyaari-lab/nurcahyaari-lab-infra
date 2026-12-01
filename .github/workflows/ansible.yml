@@ -112,15 +112,8 @@ jobs:
       CHECK: ${{ (github.event_name == 'pull_request' || inputs.check) && 'true' || 'false' }}
       ANSIBLE_FORCE_COLOR: "true"
       ANSIBLE_VAULT_PASSWORD_FILE: ${{ github.workspace }}/.vault-pass
-      MONITORING_CONFIG_DIR: ${{ github.workspace }}/manifests/monitoring/config
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Check out the manifests repo (monitoring config)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: nurcahyaari-lab/nurcahyaari-lab-manifests
-          path: manifests
 
       - name: Join the tailnet
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0

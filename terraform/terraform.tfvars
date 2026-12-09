@@ -47,4 +47,13 @@ lxcs = {
     disk_gb      = 1
     ip           = "192.168.1.24/24"
   }
+  "prebookexecutionenv-lxc" = {
+    vm_id        = 1002
+    unprivileged = true
+    cores        = 1
+    memory       = 512
+    swap_memory  = 512
+    disk_gb      = 10
+    ip           = "192.168.1.25/24"
+  }
 }

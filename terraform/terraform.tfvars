@@ -39,12 +39,23 @@ vms = {
 
 lxcs = {
   "adguardhome-lxc" = {
-    vm_id        = 1001
-    unprivileged = true
-    cores        = 1
-    memory       = 128
-    swap_memory  = 128
-    disk_gb      = 1
-    ip           = "192.168.1.24/24"
+    vm_id            = 1001
+    unprivileged     = true
+    cores            = 1
+    memory           = 128
+    swap_memory      = 128
+    disk_gb          = 1
+    ip               = "192.168.1.24/24"
+    operating_system = "alpine_3_24"
+  }
+  "prebootexecutionenv-lxc" = {
+    vm_id            = 1002
+    unprivileged     = true
+    cores            = 1
+    memory           = 512
+    swap_memory      = 512
+    disk_gb          = 10
+    ip               = "192.168.1.25/24"
+    operating_system = "ubuntu_24_04"
   }
 }

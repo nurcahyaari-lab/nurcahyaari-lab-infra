@@ -2,10 +2,16 @@ moved {
   from = proxmox_virtual_environment_container.ubuntu_container
   to   = proxmox_virtual_environment_container.adguardhome_container
 }
-resource "proxmox_virtual_environment_container" "adguardhome_container" {
+
+moved {
+  from = proxmox_virtual_environment_container.adguardhome_container
+  to   = proxmox_virtual_environment_container.lxc
+}
+
+resource "proxmox_virtual_environment_container" "lxc" {
   for_each = var.lxcs
 
-  description = "Alpine Container managed by Opentofu"
+  description = "Container managed by Opentofu"
   vm_id       = each.value.vm_id
   node_name   = var.node_name
 
@@ -57,8 +63,8 @@ resource "proxmox_virtual_environment_container" "adguardhome_container" {
   operating_system {
     # The Alpine template has no SSH server and no Python, so Ansible can't log in yet.
     # ansible/playbooks/lxc_bootstrap.yaml installs them through pve (pct exec).
-    template_file_id = proxmox_download_file.alpine_container_3_24.id
-    type             = "alpine"
+    template_file_id = local.container_templates[each.value.operating_system].id
+    type             = local.container_templates[each.value.operating_system].type
   }
 
   startup {

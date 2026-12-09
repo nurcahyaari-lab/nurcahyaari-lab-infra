@@ -72,4 +72,17 @@ resource "proxmox_virtual_environment_container" "lxc" {
     up_delay   = "60"
     down_delay = "60"
   }
+
+  # Only containers with enable_mount_point = true get the host's ISO folder, read-only at /srv/http/iso.
+  dynamic "mount_point" {
+    for_each = each.value.enable_mount_point ? [1] : []
+    content {
+      volume    = "/var/lib/vz/template/iso"
+      path      = "/srv/http/iso"
+      read_only = true
+    }
+  }
+
+  # depends_on can't be conditional: every container waits for the ISO download, which is harmless.
+  depends_on = [proxmox_download_file.ubuntu_noble]
 }

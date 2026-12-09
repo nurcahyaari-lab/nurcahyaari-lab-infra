@@ -48,7 +48,7 @@ lxcs = {
     ip               = "192.168.1.24/24"
     operating_system = "alpine_3_24"
   }
-  "prebookexecutionenv-lxc" = {
+  "prebootexecutionenv-lxc" = {
     vm_id            = 1002
     unprivileged     = true
     cores            = 1

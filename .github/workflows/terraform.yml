@@ -36,6 +36,7 @@ env:
   # Proxmox provider
   TF_VAR_proxmox_api_token: ${{ secrets.TF_VAR_PROXMOX_API_TOKEN }}
   TF_VAR_vm_password: ${{ secrets.TF_VAR_VM_PASSWORD }}
+  TF_VAR_proxmox_root_password: ${{ secrets.TF_VAR_PROXMOX_ROOT_PASSWORD }}
   # Tailscale provider
   TAILSCALE_OAUTH_CLIENT_ID: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
   TAILSCALE_OAUTH_CLIENT_SECRET: ${{ secrets.TAILSCALE_OAUTH_CLIENT_SECRET }}

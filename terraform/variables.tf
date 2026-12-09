@@ -75,13 +75,14 @@ variable "vms" {
 variable "lxcs" {
   description = "Linux Containers spec sheet. Add an entry here to create another LXC."
   type = map(object({
-    vm_id            = number
-    unprivileged     = bool
-    cores            = number
-    memory           = number
-    swap_memory      = number
-    disk_gb          = number
-    ip               = string
-    operating_system = string
+    vm_id              = number
+    unprivileged       = bool
+    cores              = number
+    memory             = number
+    swap_memory        = number
+    disk_gb            = number
+    ip                 = string
+    operating_system   = string
+    enable_mount_point = optional(bool, false)
   }))
 }

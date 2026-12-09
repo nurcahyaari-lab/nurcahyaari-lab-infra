@@ -45,6 +45,27 @@ provider "proxmox" {
   }
 }
 
+# Same host, logged in as root@pam with a password instead of the token.
+# Used only for LXCs: Proxmox refuses bind mount points (mount_point with a host path)
+# to anything but a root@pam password login, API tokens included.
+provider "proxmox" {
+  alias    = "root"
+  endpoint = var.proxmox_endpoint
+  username = "root@pam"
+  password = var.proxmox_root_password
+  insecure = true
+
+  ssh {
+    agent    = true
+    username = "root"
+
+    node {
+      name    = var.node_name
+      address = regex("^https?://([^:/]+)", var.proxmox_endpoint)[0]
+    }
+  }
+}
+
 # Reads TAILSCALE_OAUTH_CLIENT_ID and TAILSCALE_OAUTH_CLIENT_SECRET from .env.
 # tailnet "-" means the tailnet the OAuth client belongs to.
 provider "tailscale" {
@@ -53,6 +74,11 @@ provider "tailscale" {
 
 module "proxmox" {
   source = "./proxmox"
+
+  providers = {
+    proxmox      = proxmox
+    proxmox.root = proxmox.root
+  }
 
   node_name       = var.node_name
   vm_datastore    = var.vm_datastore

@@ -2,6 +2,9 @@
 
 proxmox_endpoint  = "https://192.168.1.10:8006/"
 proxmox_api_token = "tofu@pve!provider=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+# root@pam password, used only for LXCs (bind mounts). Better kept out of this file:
+#   export TF_VAR_proxmox_root_password='...'
+# proxmox_root_password = "..."
 
 node_name       = "pve"
 vm_datastore    = "local-lvm"

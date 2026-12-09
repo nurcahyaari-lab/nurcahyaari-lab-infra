@@ -9,6 +9,12 @@ variable "proxmox_api_token" {
   sensitive   = true
 }
 
+variable "proxmox_root_password" {
+  description = "Password of root@pam. Only the LXC resources use it: Proxmox allows bind mounts only for a root@pam password login, never an API token."
+  type        = string
+  sensitive   = true
+}
+
 variable "node_name" {
   description = "Proxmox node name (shown in the left tree of the web UI)"
   type        = string

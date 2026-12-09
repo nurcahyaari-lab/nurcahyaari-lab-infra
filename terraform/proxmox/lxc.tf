@@ -9,6 +9,7 @@ moved {
 }
 
 resource "proxmox_virtual_environment_container" "lxc" {
+  provider = proxmox.root
   for_each = var.lxcs
 
   description = "Container managed by Opentofu"

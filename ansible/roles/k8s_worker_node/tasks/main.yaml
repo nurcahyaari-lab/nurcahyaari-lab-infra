@@ -21,3 +21,18 @@
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
   changed_when: false
+
+- name: Add taint to the node to prevent scheduling pods on it
+  ansible.kubernetes.core.k8s:
+    state: patched
+    api_version: v1
+    kind: Node
+    name: "{{ inventory_hostname }}"
+    definition:
+      spec:
+        taints:
+          - key: node-role.kubernetes.io/gpu-worker
+            operator: Equal
+            value: "true"
+            effect: NoSchedule
+  when: gpu_node | default(false)

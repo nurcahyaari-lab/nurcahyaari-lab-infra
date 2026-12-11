@@ -187,6 +187,9 @@ jobs:
         env:
           AI_HOST: ${{ steps.ai.outputs.host }}
           AI_MACHINE_MAC_ADDR: ${{ secrets.ANSIBLE_AI_MACHINE_MAC_ADDR }}
+          # No ControlMaster/ControlPersist here (Ansible's default keeps the SSH connection
+          # open in the background for 60s): this step leaves no SSH connection behind.
+          ANSIBLE_SSH_ARGS: "-C -o ControlMaster=no"
         run: |
           [ -n "$AI_MACHINE_MAC_ADDR" ] || { echo "::error::secret ANSIBLE_AI_MACHINE_MAC_ADDR is empty"; exit 1; }
           ssh pve "wakeonlan '$AI_MACHINE_MAC_ADDR'"

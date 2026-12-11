@@ -12,11 +12,16 @@
     state: restarted
     daemon_reload: true
   listen: Restart process-exporter
-  when: ansible_facts['service_mgr'] == 'systemd'
+  # Dry run on a new machine: the service file isn't really there, nothing to restart.
+  when:
+    - ansible_facts['service_mgr'] == 'systemd'
+    - not (ansible_check_mode and process_exporter_unit is changed)
 
 - name: Restart process-exporter (OpenRC)
   ansible.builtin.service:
     name: process-exporter
     state: restarted
   listen: Restart process-exporter
-  when: ansible_facts['service_mgr'] == 'openrc'
+  when:
+    - ansible_facts['service_mgr'] == 'openrc'
+    - not (ansible_check_mode and process_exporter_initd is changed)

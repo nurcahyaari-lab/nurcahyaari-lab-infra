@@ -52,3 +52,20 @@
 - name: Apply sysctl params without reboot
   ansible.builtin.command: sysctl --system
   changed_when: false
+
+
+# Manual:
+#   sudo sed -i '/\sswap\s/ s/^\([^#]\)/# \1/' /etc/fstab
+#   grep swap /etc/fstab      # check: every swap line starts with "#"
+- name: Keep swap off after a reboot
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#\s]\S*\s+\S+\s+swap\s.*)$'
+    replace: '# \1'
+
+# Manual:
+#   sudo swapoff -a
+#   swapon --show             # check: it should print nothing
+- name: Turn swap off now
+  ansible.builtin.command: swapoff -a
+  when: ansible_swaptotal_mb > 0

@@ -6,12 +6,13 @@
 # adds the route on top of the cloud-init config, and it survives reboots.
 # Only the route: the static IP and everything else stays in 50-cloud-init.yaml.
 # (No dhcp4 here: it would ask the router for a second IP next to the static one.)
-# Manual:
+# The interface is the one with the default route: eth0 on the VMs, enp8s0 on k8s-worker-ai.
+# Manual (find the interface with: ip route show default, the word after "dev"):
 #   sudo tee /etc/netplan/60-tailscale-routes.yaml <<'EOF'
 #   network:
 #     version: 2
 #     ethernets:
-#       eth0:
+#       eth0:          # your interface
 #         routes:
 #           - to: 100.64.0.0/10
 #             via: 192.168.1.5
@@ -19,7 +20,7 @@
 #   sudo chown root:root /etc/netplan/60-tailscale-routes.yaml
 #   sudo chmod 0600 /etc/netplan/60-tailscale-routes.yaml     # netplan warns if others can read it
 #   sudo netplan apply      # what the "Apply netplan" handler runs
-#   ip route get 100.116.185.117   # check (pve's tailnet IP): "via 192.168.1.5 dev eth0"
+#   ip route get 100.116.185.117   # check (pve's tailnet IP): "via 192.168.1.5 dev <your interface>"
 - name: Tailscale IP route to all of the vm / bare-metal
   ansible.builtin.copy:
     dest: /etc/netplan/60-tailscale-routes.yaml
@@ -27,7 +28,7 @@
       network:
         version: 2
         ethernets:
-          eth0:
+          {{ ansible_default_ipv4.interface }}:
             routes:
               - to: 100.64.0.0/10
                 via: 192.168.1.5 

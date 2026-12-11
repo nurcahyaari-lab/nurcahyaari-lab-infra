@@ -90,6 +90,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: process_exporter_unit
   notify: Restart process-exporter
   when: ansible_facts['service_mgr'] == 'systemd'
 
@@ -115,8 +116,13 @@
     owner: root
     group: root
     mode: "0755"
+  register: process_exporter_initd
   notify: Restart process-exporter
   when: ansible_facts['service_mgr'] == 'openrc'
+
+# In a dry run (--check) on a new machine, the service file above isn't really written,
+# so there is no process-exporter service to start yet. The tasks below (and the
+# restart in handlers/main.yaml) are skipped in that case only.
 
 # If a task above changed something, the restart in handlers/main.yaml runs at the end of the play.
 # Manual (Ubuntu):
@@ -131,11 +137,15 @@
     daemon_reload: true
     enabled: true
     state: started
-  when: ansible_facts['service_mgr'] == 'systemd'
+  when:
+    - ansible_facts['service_mgr'] == 'systemd'
+    - not (ansible_check_mode and process_exporter_unit is changed)
 
 - name: Make sure it runs now and at boot (OpenRC)
   ansible.builtin.service:
     name: process-exporter
     enabled: true
     state: started
-  when: ansible_facts['service_mgr'] == 'openrc'
+  when:
+    - ansible_facts['service_mgr'] == 'openrc'
+    - not (ansible_check_mode and process_exporter_initd is changed)

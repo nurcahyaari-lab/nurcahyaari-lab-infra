@@ -55,6 +55,14 @@
     group: root
     mode: '0644'
 
+
+# Manual:
+#   command -v containerd     # check: it should print /usr/bin/containerd
+- name: Check that containerd is installed
+  ansible.builtin.stat:
+    path: /usr/bin/containerd
+  register: containerd_bin
+
 # Manual:
 #   sudo containerd config dump
 - name: Read the effective containerd config
@@ -62,6 +70,7 @@
   register: containerd_config
   changed_when: false
   check_mode: false
+  when: not (ansible_check_mode and not containerd_bin.stat.exists)
 
 # Manual:
 #   sudo containerd config dump | grep config_path      # must include /etc/containerd/certs.d
@@ -71,3 +80,4 @@
       - containerd_config.stdout is search('io\.containerd\.cri\.v1\.images\S*\.registry\]\s*\n\s*config_path\s*=\s*\S*/etc/containerd/certs\.d')
     fail_msg: "containerd config_path does not include /etc/containerd/certs.d, so hosts.toml will be ignored"
     success_msg: "containerd config_path is set correctly"
+  when: not (ansible_check_mode and not containerd_bin.stat.exists)

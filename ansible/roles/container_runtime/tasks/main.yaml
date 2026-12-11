@@ -9,6 +9,7 @@
     name: containerd
     state: present
     update_cache: true
+  register: containerd_install
 
 # Manual:
 #   sudo mkdir -p /etc/containerd
@@ -24,7 +25,12 @@
   ansible.builtin.shell: containerd config default > /etc/containerd/config.toml
   args:
     creates: /etc/containerd/config.toml
+  register: containerd_default_config
   notify: Restart containerd
+
+# In a dry run (--check) on a new machine, nothing is really installed or created:
+# the tasks above only say they would do it. So the tasks below would fail on a missing
+# config.toml or a missing containerd service. They are skipped in that case only.
 
 # Tells containerd to read per-registry settings (hosts.toml) from /etc/containerd/certs.d.
 # The artifact_registry role puts the internal registry's hosts.toml there.
@@ -36,6 +42,7 @@
     path: /etc/containerd/config.toml
     regexp: '(^\s*\[plugins\.''io\.containerd\.cri\.v1\.images''\.registry\]\s*\n\s*config_path\s*=\s*).*$'
     replace: '\1"/etc/containerd/certs.d"'
+  when: not (ansible_check_mode and containerd_default_config is changed)
   notify: Restart containerd
 
 # Manual:
@@ -46,6 +53,7 @@
     path: /etc/containerd/config.toml
     regexp: 'SystemdCgroup = false'
     replace: 'SystemdCgroup = true'
+  when: not (ansible_check_mode and containerd_default_config is changed)
   notify: Restart containerd
 
 # Manual:
@@ -55,6 +63,7 @@
     name: containerd
     state: started
     enabled: true
+  when: not (ansible_check_mode and containerd_install is changed)
 
 # If a task above changed the config, restart containerd now (see handlers/main.yaml).
 # Manual (only after you change config.toml):

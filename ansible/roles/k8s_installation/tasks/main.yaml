@@ -2,6 +2,15 @@
 # Above each task, "Manual:" shows the command that does the same thing by hand.
 # The commands use k8s_version = v1.37.
 ---
+# ubuntu-server-minimalist has no python3-debian package
+# Manual:
+#   sudo apt-get install -y python3-debian
+- name: Install python3-debian
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+  check_mode: false
+
 # Manual:
 #   sudo mkdir -p -m 755 /etc/apt/keyrings
 #   curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
@@ -24,6 +33,11 @@
     update_cache: true
   when: k8s_repo.changed
 
+# In a dry run (--check) on a new machine, nothing is really added or installed:
+# the tasks only say they would do it. Without the repository apt can't find the
+# packages, and without the packages there is no kubelet service, so the tasks below
+# are skipped in that case only.
+
 # Manual:
 #   sudo apt-get update
 #   sudo apt-get install -y kubelet kubeadm kubectl
@@ -35,6 +49,8 @@
       - kubectl
     state: present
     update_cache: true
+  register: k8s_packages
+  when: not (ansible_check_mode and k8s_repo is changed)
 
 # Stop apt from upgrading these packages by itself.
 # Manual:
@@ -47,6 +63,7 @@
     - kubelet
     - kubeadm
     - kubectl
+  when: not (ansible_check_mode and k8s_repo is changed)
 
 # kubelet keeps restarting until "kubeadm init" or "kubeadm join" runs. This is normal.
 # Manual:
@@ -56,3 +73,4 @@
     name: kubelet
     enabled: true
     state: started
+  when: not (ansible_check_mode and (k8s_repo is changed or k8s_packages is changed))

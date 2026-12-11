@@ -155,9 +155,53 @@ jobs:
           pip install ansible-core
           ansible-galaxy collection install -r requirements.yaml
 
+      # The AI worker is powered off most of the time and is woken with Wake-on-LAN.
+      # Ask Ansible which hosts the playbooks will run on (same playbooks and limits as
+      # "Run playbook", nothing is connected to), and only wake it if it is one of them.
+      - name: Check if the AI worker is needed
+        id: ai
+        env:
+          AI_HOST: k8s-worker-ai
+          ANSIBLE_FORCE_COLOR: "false"
+        run: |
+          needed=false
+          for item in $PLAYBOOKS; do
+            book=${item%%@*}
+            limit=$LIMIT
+            [[ $item == *@* ]] && limit=${item#*@}
+            args=("playbooks/$book" --list-hosts)
+            [ -n "$limit" ] && args+=(--limit "$limit")
+            if ansible-playbook "${args[@]}" | grep -qw -- "$AI_HOST"; then
+              needed=true
+              break
+            fi
+          done
+          echo "AI worker needed: $needed" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+          echo "host=$AI_HOST" >> "$GITHUB_OUTPUT"
+
+      # The magic packet is a LAN broadcast, so it can't come from this runner:
+      # pve (always on, same LAN) sends it. Harmless if the machine is already on.
+      - name: Wake up the AI worker
+        if: steps.ai.outputs.needed == 'true'
+        env:
+          AI_HOST: ${{ steps.ai.outputs.host }}
+          AI_MACHINE_MAC_ADDR: ${{ secrets.ANSIBLE_AI_MACHINE_MAC_ADDR }}
+          # No ControlMaster/ControlPersist here (Ansible's default keeps the SSH connection
+          # open in the background for 60s): this step leaves no SSH connection behind.
+          ANSIBLE_SSH_ARGS: "-C -o ControlMaster=no"
+        run: |
+          [ -n "$AI_MACHINE_MAC_ADDR" ] || { echo "::error::secret ANSIBLE_AI_MACHINE_MAC_ADDR is empty"; exit 1; }
+          ssh pve "wakeonlan '$AI_MACHINE_MAC_ADDR'"
+          # Wait for it to boot and accept SSH.
+          ansible "$AI_HOST" -m ansible.builtin.wait_for_connection -a "timeout=300"
+
       # Not the LXCs: a new one has no SSH until playbooks/lxc_bootstrap.yaml (run below) installs it.
+      # Not the AI worker either when no playbook uses it: it is probably asleep.
       - name: Ping all the hosts (except LXCs)
-        run: ansible 'all:!lxc' -m ping
+        env:
+          PATTERN: ${{ steps.ai.outputs.needed == 'true' && 'all:!lxc' || format('all:!lxc:!{0}', steps.ai.outputs.host) }}
+        run: ansible "$PATTERN" -m ping
 
       # On a PR, keep going if it fails, so the error still gets posted to the PR.
       - name: Run playbook

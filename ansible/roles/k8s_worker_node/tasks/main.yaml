@@ -21,3 +21,12 @@
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
   changed_when: false
+
+- name: Add taint to the node to prevent scheduling pods on it
+  ansible.builtin.command: >-
+    kubectl taint nodes {{ inventory_hostname }} node-role.kubernetes.io/gpu-worker=true:NoSchedule --overwrite
+  when: gpu_node | default(false)
+  changed_when: false
+  delegate_to: "{{ groups['control_plane'][0] }}"
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf

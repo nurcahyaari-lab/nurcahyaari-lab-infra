@@ -128,12 +128,21 @@ jobs:
           install -d -m 700 ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/homelab
           chmod 600 ~/.ssh/homelab
+          # Every VM is reached through pve (-J pve), and pve is reached over Tailscale,
+          # usually through a DERP relay. ControlMaster makes all those jumps share one
+          # SSH connection to pve instead of a new handshake over the relay for each one.
+          # ServerAlive kills a dead shared connection within ~60s so a fresh one is made.
           cat > ~/.ssh/config <<'EOF'
           Host pve
             HostName 192.168.1.5
             User root
             IdentityFile ~/.ssh/homelab
             StrictHostKeyChecking accept-new
+            ControlMaster auto
+            ControlPath ~/.ssh/cm-%C
+            ControlPersist 10m
+            ServerAliveInterval 15
+            ServerAliveCountMax 4
           EOF
           chmod 600 ~/.ssh/config
         env:

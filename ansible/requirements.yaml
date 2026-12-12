@@ -5,3 +5,4 @@
 collections:
   - name: community.general # for modprobe
   - name: ansible.posix # for sysctl
+  - name: kubernetes.core # for k8s module

@@ -23,16 +23,6 @@
   changed_when: false
 
 - name: Add taint to the node to prevent scheduling pods on it
-  kubernetes.core.k8s:
-    state: patched
-    api_version: v1
-    kind: Node
-    name: "{{ inventory_hostname }}"
-    definition:
-      spec:
-        taints:
-          - key: node-role.kubernetes.io/gpu-worker
-            operator: Equal
-            value: "true"
-            effect: NoSchedule
+  ansible.builtin.command: >-
+    kubectl taint nodes {{ inventory_hostname }} node-role.kubernetes.io/gpu-worker=true:NoSchedule --overwrite
   when: gpu_node | default(false)

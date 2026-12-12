@@ -33,7 +33,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
   }
 
   dynamic "disk" {
-    for_each        = each.value.extended_disk != null ? [each.value.extended_disk] : []
+    for_each = each.value.extended_disk != null ? [each.value.extended_disk] : []
     content {
       datastore_id = var.vm_datastore
       interface    = disk.value.disk_interface

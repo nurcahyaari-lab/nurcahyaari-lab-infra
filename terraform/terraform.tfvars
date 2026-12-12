@@ -29,7 +29,7 @@ vms = {
       size_gb        = 128
       disk_interface = "virtio1"
     }
-    ip      = "192.168.1.22/24"
+    ip = "192.168.1.22/24"
   }
   # Monitoring VM
   "monitoring" = {

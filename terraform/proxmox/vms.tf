@@ -34,10 +34,12 @@ resource "proxmox_virtual_environment_vm" "vm" {
 
   dynamic "disk" {
     for_each        = each.value.extended_disk != null ? [each.value.extended_disk] : []
-    datastore_id    = var.vm_datastore
-    interface       = each.value.extended_disk.disk_interface
-    size            = each.value.extended_disk.size_gb
-    discard         = "on"
+    content {
+      datastore_id = var.vm_datastore
+      interface    = disk.value.disk_interface
+      size         = disk.value.size_gb
+      discard      = "on"
+    }
   }
 
 

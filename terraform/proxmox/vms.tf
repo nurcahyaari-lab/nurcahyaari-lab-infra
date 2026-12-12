@@ -32,6 +32,17 @@ resource "proxmox_virtual_environment_vm" "vm" {
     discard      = "on"
   }
 
+  dynamic "disk" {
+    for_each = each.value.extended_disk != null ? [each.value.extended_disk] : []
+    content {
+      datastore_id = var.vm_datastore
+      interface    = disk.value.disk_interface
+      size         = disk.value.size_gb
+      discard      = "on"
+    }
+  }
+
+
   network_device {
     bridge = var.bridge
   }

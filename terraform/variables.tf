@@ -75,6 +75,10 @@ variable "vms" {
     memory  = number # MB
     disk_gb = number
     ip      = string # CIDR, e.g. 192.168.1.21/24
+    extended_disk = optional(object({
+      size_gb        = number
+      disk_interface = string
+    }), null)
   }))
 }
 
@@ -90,5 +94,9 @@ variable "lxcs" {
     ip                 = string
     operating_system   = string
     enable_mount_point = optional(bool, false)
+    extended_disk = optional(object({
+      size_gb        = number
+      disk_interface = string
+    }), null)
   }))
 }

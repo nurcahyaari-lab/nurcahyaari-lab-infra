@@ -25,7 +25,11 @@ vms = {
     cores   = 6
     memory  = 16384
     disk_gb = 128
-    ip      = "192.168.1.22/24"
+    extended_disk = {
+      size_gb        = 128
+      disk_interface = "virtio1"
+    }
+    ip = "192.168.1.22/24"
   }
   # Monitoring VM
   "monitoring" = {

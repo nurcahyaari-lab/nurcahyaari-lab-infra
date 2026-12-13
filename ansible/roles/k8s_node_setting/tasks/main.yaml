@@ -8,3 +8,12 @@
   loop: "{{ groups['k8s'] }}"
   loop_control:
     loop_var: node
+
+# Remove the taint before adding the new taint.
+- name: Remove the taint before adding the new taint.
+  ansible.builtin.command:
+    cmd: kubectl taint node {{ inventory_hostname }} --all
+  delegate_to: "{{ groups['control_plane'][0] }}"
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  changed_when: false

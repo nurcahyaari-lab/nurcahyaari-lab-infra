@@ -1,15 +1,6 @@
 # Adds this machine to the cluster as a worker.
 # Above each task, "Manual:" shows the command that does the same thing by hand.
 ---
-# Remove the taint before adding the new taint.
-- name: Remove the taint before adding the new taint.
-  ansible.builtin.command:
-    cmd: kubectl taint node {{ inventory_hostname }} --all
-  delegate_to: "{{ groups['control_plane'][0] }}"
-  environment:
-    KUBECONFIG: /etc/kubernetes/admin.conf
-  changed_when: false
-
 # The join command comes from the control plane (role k8s_control_plane_installation).
 # So that role must run first, in the same run.
 # "creates:" skips this task if the machine already joined. kubeadm join fails if you run it twice.

@@ -8,9 +8,9 @@ ansible_become_password: !vault |
           3934
 
 taint: 
-  - taint: node-role.kubernetes.io/gpu-node
+  - taint: role.nurcahyaari.lab/gpu-node
     value: "true"
     effect: NoSchedule
-  - taint: node-role.kubernetes.io/part-time
+  - taint: role.nurcahyaari.lab/part-time
     value: "true"
     effect: NoSchedule

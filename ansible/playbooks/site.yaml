@@ -23,6 +23,9 @@
 - name: Create Kubernetes cluster
   ansible.builtin.import_playbook: k8s_cluster.yaml
 
+- name: Kubernetes node settings (taints)
+  ansible.builtin.import_playbook: k8s_node_setting.yaml
+
 - name: Tailscale Subnetting
   ansible.builtin.import_playbook: tailscale_subnetting.yaml
 

@@ -1,0 +1,12 @@
+# Setting up Kubernetes node settings such as taints and labels.
+# It runs on the control plane only (kubectl needs admin.conf), and reads each node's
+# settings from inventory/host_vars. So the nodes themselves can be powered off,
+# and CI does not wake the AI worker for it.
+# Run it with:
+#   ansible-playbook playbooks/k8s_node_setting.yaml
+---
+- name: Set up Kubernetes node settings
+  hosts: control_plane
+  become: true
+  roles:
+    - k8s_node_setting

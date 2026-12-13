@@ -1,0 +1,15 @@
+# The settings for one node. "node" is the node's inventory name, set by main.yaml.
+# Above each task, "Manual:" shows the command that does the same thing by hand.
+---
+# A node without "taint" in its host_vars gets no taints.
+# Removing a taint from host_vars does not remove it from the node. To remove one by hand:
+#   kubectl taint nodes <node> <taint>:<effect>-
+# Manual (on k8s-cp):
+#   kubectl taint nodes k8s-worker-ai node-role.kubernetes.io/gpu-node=true:NoSchedule --overwrite
+- name: Add taints to {{ node }}
+  ansible.builtin.command: >-
+    kubectl taint nodes {{ node }} {{ item.taint }}={{ item.value }}:{{ item.effect }} --overwrite
+  loop: "{{ hostvars[node].taint | default([]) }}"
+  changed_when: false
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf

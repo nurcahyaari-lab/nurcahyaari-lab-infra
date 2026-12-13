@@ -33,6 +33,7 @@ on:
           - container_runtime.yaml
           - k8s_init.yaml
           - k8s_cluster.yaml
+          - k8s_node_setting.yaml
           - tailscale_subnetting.yaml
           - monitoring.yaml
           - adguardhome.yaml

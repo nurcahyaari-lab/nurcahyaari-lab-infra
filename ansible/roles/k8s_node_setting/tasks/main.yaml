@@ -1,0 +1,10 @@
+# Sets taints on every Kubernetes node. Runs on the control plane only.
+# Each node's settings come from its host_vars file (inventory/host_vars/<node>.yaml),
+# read through hostvars, so Ansible never connects to the node itself.
+# That way a powered-off node (like k8s-worker-ai) gets its settings without being woken.
+---
+- name: Apply settings for each Kubernetes node
+  ansible.builtin.include_tasks: node.yaml
+  loop: "{{ groups['k8s'] }}"
+  loop_control:
+    loop_var: node

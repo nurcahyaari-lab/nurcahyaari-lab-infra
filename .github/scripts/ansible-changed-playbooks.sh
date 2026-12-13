@@ -13,8 +13,8 @@
 #                                     (anything besides imports/names/comments changed -> everything)
 #   roles/<role>/...             -> every playbook that lists the role
 #   inventory/group_vars/<group> -> every playbook whose hosts include that group (or all)
-#   inventory/host_vars/<host>   -> the playbooks for that host's groups, limited to that host
-#                                     + the playbooks in hostvars_readers, on all their hosts
+#   inventory/host_vars/<host>/k8s_node.yaml -> only hostvars_readers
+#   inventory/host_vars/<host>   -> that host's playbooks, limited to it, + hostvars_readers
 #   inventory/hosts.ini          -> only the host lines that changed:
 #                                     the playbooks for that host's groups, limited to that host
 #                                     + common.yaml on all hosts if a host or IP was added/removed
@@ -36,9 +36,7 @@ head=$2
 # k8s_cluster.yaml: a worker joins with the token the control plane creates in the same run.
 never_limit="k8s_cluster.yaml"
 
-# Playbooks that read other hosts' host_vars through hostvars, so they don't run on the host
-# whose file changed. Any host_vars change runs them.
-# k8s_node_setting.yaml: runs on the control plane and taints each node from its host_vars.
+# Playbooks that read other hosts' host_vars. Any host_vars change runs them.
 hostvars_readers="k8s_node_setting.yaml"
 
 everything() {
@@ -130,12 +128,15 @@ while IFS= read -r f; do
       # shellcheck disable=SC2046
       add $(playbooks_for_groups "$group" all)
       ;;
+    inventory/host_vars/*.yaml | inventory/host_vars/*.yml)
+      # shellcheck disable=SC2086
+      add $hostvars_readers
+      ;;
     inventory/host_vars/*)
       host=${f#inventory/host_vars/}
       host=${host%%/*}
       host=${host%.yaml}
       host=${host%.yml}
-      # The groups the host is in, from hosts.ini at the new commit.
       host_groups=$(inventory_entries "$head" | awk -F'\t' -v h="$host" '$2 == h { print $1 }' | sort -u)
       # shellcheck disable=SC2046,SC2086
       limit=$host add $(playbooks_for_groups $host_groups all)

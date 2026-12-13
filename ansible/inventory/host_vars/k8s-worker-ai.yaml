@@ -7,7 +7,7 @@ ansible_become_password: !vault |
           3961333762303337650a653434633035346566626165383537306361626565326139363031393732
           3934
 
-taint: 
+taint:
   - taint: role.nurcahyaari.lab/gpu-node
     value: "true"
     effect: NoSchedule

@@ -1,15 +1,40 @@
-# The settings for one node. "node" is the node's inventory name, set by main.yaml.
-# Above each task, "Manual:" shows the command that does the same thing by hand.
+# Taints for one node ("node" is set by main.yaml).
 ---
-# A node without "taint" in its host_vars gets no taints.
-# Removing a taint from host_vars does not remove it from the node. To remove one by hand:
-#   kubectl taint nodes <node> <taint>:<effect>-
-# Manual (on k8s-cp):
-#   kubectl taint nodes k8s-worker-ai node-role.kubernetes.io/gpu-node=true:NoSchedule --overwrite
+# Runs in --check too, the tasks below need its output.
+- name: Read the current state of {{ node }}
+  ansible.builtin.command: kubectl get node {{ node }} -o json
+  register: node_state
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+
+- name: Skip {{ node }}, it is not in the cluster
+  ansible.builtin.debug:
+    msg: "kubectl get node {{ node }} failed: {{ node_state.stderr }}"
+  when: node_state.rc != 0
+
+# Only touches role.nurcahyaari.lab/ taints.
+- name: Remove taints from {{ node }} that are no longer in host_vars
+  ansible.builtin.command: >-
+    kubectl taint nodes {{ node }} {{ item.key }}:{{ item.effect }}-
+  loop: >-
+    {{ ((node_state.stdout | from_json).spec.taints | default([]) if node_state.rc == 0 else [])
+       | selectattr('key', 'match', '^role[.]nurcahyaari[.]lab/') | list }}
+  when:
+    - hostvars[node].taint | default([])
+      | selectattr('taint', 'equalto', item.key)
+      | selectattr('effect', 'equalto', item.effect)
+      | list | length == 0
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+
 - name: Add taints to {{ node }}
   ansible.builtin.command: >-
     kubectl taint nodes {{ node }} {{ item.taint }}={{ item.value }}:{{ item.effect }} --overwrite
   loop: "{{ hostvars[node].taint | default([]) }}"
+  when: node_state.rc == 0
   changed_when: false
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf

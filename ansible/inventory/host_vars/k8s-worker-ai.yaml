@@ -14,3 +14,7 @@ taint:
   - taint: role.nurcahyaari.lab/part-time
     value: "true"
     effect: NoSchedule
+
+label:
+  - key: nvidia.com/gpu.present
+    value: "true"

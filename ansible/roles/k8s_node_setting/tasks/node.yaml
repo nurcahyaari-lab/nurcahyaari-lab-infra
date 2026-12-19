@@ -38,3 +38,12 @@
   changed_when: false
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
+
+- name: Add labels to {{ node }}
+  ansible.builtin.command: >-
+    kubectl label nodes {{ node }} {{ item.key }}={{ item.value }}
+  loop: "{{ hostvars[node].label | default([]) }}"
+  when: node_state.rc == 0
+  changed_when: false
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf

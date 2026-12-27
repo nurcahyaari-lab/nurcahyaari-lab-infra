@@ -152,3 +152,10 @@ scrape_configs:
         labels:
           device: "intel-macbook-pro-2020"
           environment: "personal"
+    
+  # Nvidia dcgm exporter
+  - job_name: nvidia-dcgm-exporter
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+        - targets: ["192.168.1.6:9400"]
